@@ -18,10 +18,10 @@
 | **B-17** | Standarisasi spasi tunggal dan pemisahan field lokasi | ✅ Selesai | `docs/progres-b-17.md` (5 test). |
 | **B-21** | Persetujuan surat tugas tingkat prodi oleh Kaprodi | ✅ Selesai | `docs/progres-b-21.md` (8 test). |
 | **B-22** | Verifikasi berjenjang oleh Sekretaris Fakultas (SekFak) | ⛔ Belum | Belum ada role/alur/rute SekFak. |
-| **B-23 A** | Persetujuan atau penolakan akhir surat oleh Dekan | 🟡 Parsial | Persetujuan Dekan sudah ada (`/dekan/surat/{id}/setujui`), tetapi belum terhubung ke tahap SekFak (B-22). |
-| **B-23 B** | Pembuatan QR Code verifikasi keaslian pada surat sah | 🟡 Parsial | `qr_token`, halaman validasi publik, dan gambar QR (api.qrserver.com / `simple-qrcode`) sudah ada; integrasi ke PDF final baru belum tuntas. |
-| **B-24 A** | Validasi format dan keunikan nomor surat sebelum final | 🟡 Parsial | Regex format + cek duplikat sudah ada di finalisasi Admin TU; belum ada service khusus & riwayat validasi. |
-| **B-24 B** | Pembuatan dokumen PDF final dari surat yang disetujui | 🟡 Parsial | PDF DomPDF untuk surat `disetujui_final` sudah ada; belum ada langkah generate & simpan berkas final tersendiri. |
+| **B-23 A** | Persetujuan atau penolakan akhir surat oleh Dekan | ✅ Selesai | `KeputusanAkhirDekanB23ATest` (4 test); modal aksesibel, timestamp & log keputusan Dekan, alasan tolak wajib (**422**), proteksi non-Dekan (**403**). Siap disambungkan ke SekFak (`B-22`). |
+| **B-23 B** | Pembuatan QR Code verifikasi keaslian pada surat sah | 🟡 Parsial | Menunggu konfirmasi akhir klien (terkait tata letak/tanda tangan vs QR Code); sengaja belum diubah. |
+| **B-24 A** | Validasi format dan keunikan nomor surat sebelum final | ✅ Selesai | `ValidasiNomorSuratB24ATest` (3 test); `NomorSuratValidator`, endpoint `/admin/surat/{id}/validasi-nomor`, tabel `nomor_surat_logs`, indikator & riwayat di UI Admin TU, tolak **422** format salah/duplikat. |
+| **B-24 B** | Pembuatan dokumen PDF final dari surat yang disetujui | ✅ Selesai | `PembuatanPdfFinalB24BTest` (2 test); `SuratPdfService`, simpan PDF A4 ke storage (`pdf_path`, `pdf_generated_at`), endpoint `/admin/surat/{id}/generate-pdf`, guard **400** surat belum sah/belum bernomor valid. |
 | **B-25** | Pembaruan indikator status surat secara real-time | ⛔ Belum | Status masih statis; belum ada polling/WebSocket. |
 | **B-29** | Pengunduhan file PDF resmi untuk surat berstatus Selesai | 🟡 Parsial | Endpoint & tautan unduh PDF ada di halaman detail; belum ada tombol khusus pada tabel riwayat. |
 | **B-30** | Generasi nomor surat keluar otomatis dan reset 1 Januari | 🟡 Parsial | `generateNomorSurat()` sudah ada dan reset tahun via filter `whereYear`; belum ada lock transaksi anti race condition. |
@@ -57,13 +57,31 @@
 - **Bukti uji:** `php artisan test --filter=PersetujuanKaprodiB21Test` → **8 passed (32 assertions)**.
 - **Dokumentasi:** `docs/progres-b-21.md`
 
+### 4. [B-24 A] Validasi format dan keunikan nomor surat sebelum final
+
+- **Status:** ✅ Selesai (AC-1 s.d. AC-3)
+- **Ringkasan:** Service `App\Services\NomorSuratValidator` (pola resmi FTI & Prodi + cek duplikat), tabel `nomor_surat_logs`, endpoint `POST /admin/surat/{id}/validasi-nomor`, penolakan **422** untuk format salah/duplikat pada finalisasi, serta indikator validasi & tabel riwayat di halaman detail Admin TU.
+- **Bukti uji:** `php vendor/bin/phpunit --filter=ValidasiNomorSuratB24ATest` → **3 passed**.
+
+### 5. [B-23 A] Persetujuan atau penolakan akhir surat oleh Dekan
+
+- **Status:** ✅ Selesai (AC-1 s.d. AC-3; siap disambungkan ke B-22)
+- **Ringkasan:** Kolom `diputuskan_dekan_at`, `diputuskan_dekan_oleh`, `keputusan_dekan`; audit log keputusan Dekan; `alasan_tolak` wajib diisi (**422** jika kosong/spasi); modal konfirmasi keputusan akhir Dekan aksesibel (`role="dialog"`, `aria-modal`, kontras `>= 4.5:1`, keyboard `Tab`/`Enter`/`Escape`); proteksi non-Dekan (**403**).
+- **Bukti uji:** `php vendor/bin/phpunit --filter=KeputusanAkhirDekanB23ATest` → **4 passed**.
+
+### 6. [B-24 B] Pembuatan dokumen PDF final dari surat yang disetujui
+
+- **Status:** ✅ Selesai (AC-1 s.d. AC-3)
+- **Ringkasan:** Service `App\Services\SuratPdfService`, kolom `pdf_path` & `pdf_generated_at`, penyimpanan file PDF A4 ke storage server (`storage/app/private/surat-final/...`), template `pdf.generic-surat` dengan spasi tunggal & lokasi terpisah (`B-17`), endpoint `POST /admin/surat/{id}/generate-pdf`, dan guard **400** untuk surat belum sah/belum bernomor valid.
+- **Bukti uji:** `php vendor/bin/phpunit --filter=PembuatanPdfFinalB24BTest` → **2 passed**.
+
 ---
 
 ## Hasil Suite Penuh
 
 ```text
-php artisan test
-Tests: 1 failed, 159 passed (897 assertions)
+php vendor/bin/phpunit
+Tests: 178, Assertions: 1012, Failures: 1 (177 passed)
 ```
 
 Satu kegagalan adalah `ValidasiInputDanEncodingTest` (validasi NPM anti-SQL-injection) yang **sudah gagal pada `origin/main` sebelum perubahan Sprint 3** dan tidak berkaitan dengan B-04/B-17/B-21.

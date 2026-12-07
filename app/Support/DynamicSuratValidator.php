@@ -68,6 +68,25 @@ class DynamicSuratValidator
                 continue;
             }
 
+            if ($field === 'daftar_mata_kuliah') {
+                $rules['daftar_mata_kuliah'] = ['required', 'array', 'min:1'];
+                $rules['daftar_mata_kuliah.*.nama_matkul'] = ['required', 'string', 'max:255'];
+                $rules['daftar_mata_kuliah.*.semester_mk'] = ['required', 'string', 'max:20'];
+                $rules['daftar_mata_kuliah.*.sks_teori'] = ['required', 'integer', 'min:0', 'max:12'];
+                $rules['daftar_mata_kuliah.*.sks_praktikum'] = ['required', 'integer', 'min:0', 'max:12'];
+                $rules['daftar_mata_kuliah.*.keterangan'] = ['nullable', 'string', 'max:255'];
+                continue;
+            }
+
+            if ($field === 'daftar_bimbingan') {
+                $rules['daftar_bimbingan'] = ['required', 'array', 'min:1'];
+                $rules['daftar_bimbingan.*.npm'] = ['required', 'string', 'max:30'];
+                $rules['daftar_bimbingan.*.nama_mahasiswa'] = ['required', 'string', 'max:255'];
+                $rules['daftar_bimbingan.*.program'] = ['required', 'string', 'max:255'];
+                $rules['daftar_bimbingan.*.mitra'] = ['required', 'string', 'max:255'];
+                continue;
+            }
+
             if (in_array($field, $lockedIdentityFields, true)) {
                 $rules[$field] = 'nullable';
                 continue;
@@ -104,6 +123,18 @@ class DynamicSuratValidator
                 'dosen_id.exists' => 'Dosen penugas yang dipilih tidak valid.',
                 'nama_tempat.required' => 'Nama tempat/gedung wajib diisi.',
                 'kota.required' => 'Kota/kabupaten wajib diisi.',
+                'daftar_mata_kuliah.required' => 'Minimal satu mata kuliah wajib diisi.',
+                'daftar_mata_kuliah.min' => 'Minimal satu mata kuliah wajib diisi.',
+                'daftar_mata_kuliah.*.nama_matkul.required' => 'Nama mata kuliah wajib diisi pada setiap baris.',
+                'daftar_mata_kuliah.*.semester_mk.required' => 'Semester mata kuliah wajib diisi pada setiap baris.',
+                'daftar_mata_kuliah.*.sks_teori.required' => 'SKS teori wajib diisi pada setiap baris.',
+                'daftar_mata_kuliah.*.sks_praktikum.required' => 'SKS praktikum wajib diisi pada setiap baris.',
+                'daftar_bimbingan.required' => 'Minimal satu mahasiswa bimbingan wajib diisi.',
+                'daftar_bimbingan.min' => 'Minimal satu mahasiswa bimbingan wajib diisi.',
+                'daftar_bimbingan.*.npm.required' => 'NPM mahasiswa wajib diisi pada setiap baris.',
+                'daftar_bimbingan.*.nama_mahasiswa.required' => 'Nama mahasiswa wajib diisi pada setiap baris.',
+                'daftar_bimbingan.*.program.required' => 'Nama program wajib diisi pada setiap baris.',
+                'daftar_bimbingan.*.mitra.required' => 'Nama mitra/lokasi wajib diisi pada setiap baris.',
             ]
         );
 

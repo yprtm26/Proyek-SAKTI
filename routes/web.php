@@ -3,9 +3,12 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Surat;
@@ -15,7 +18,9 @@ use Carbon\Carbon;
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\TemplateSuratController;
+use App\Services\NomorSuratValidator;
 use App\Services\SecurityAuditLogger;
+use App\Services\SuratPdfService;
 use App\Models\JenisSurat;
 use App\Models\Semester;
 use App\Models\SuratPengajuan;
@@ -1842,7 +1847,7 @@ Route::post('/notifikasi/read-all', function () {
                 ->where('is_read', false)
                 ->update(['is_read'=>true,'read_at'=>now()]);
 
-            $surat = SuratPengajuan::with(['user','jenisSurat'])->findOrFail($id);
+            $surat = SuratPengajuan::with(['user', 'jenisSurat', 'nomorSuratLogs.user', 'pemutusDekan'])->findOrFail($id);
 
             // Surat berstatus draf tidak boleh diakses oleh Admin TU
             if ($surat->status === 'draf') {
@@ -2119,9 +2124,80 @@ Route::post('/notifikasi/read-all', function () {
             return redirect('/admin/dashboard')->with('success', $msg);
         });
 
-        Route::post('/admin/surat/{id}/finalisasi', function ($id, Request $request) {
+        /*
+        |----------------------------------------------------------------------
+        | B-24 A: VALIDASI FORMAT & KEUNIKAN NOMOR SURAT SEBELUM FINAL
+        |----------------------------------------------------------------------
+        */
+        Route::post('/admin/surat/{id}/validasi-nomor', function ($id, Request $request, NomorSuratValidator $nomorValidator) {
+            $surat = SuratPengajuan::with(['user', 'jenisSurat'])->findOrFail($id);
 
-            $surat = SuratPengajuan::with(['user','jenisSurat'])->findOrFail($id);
+            if ($surat->status === 'draf') {
+                abort(404, 'Surat masih berstatus draf oleh pengusul.');
+            }
+
+            $nomor = (string) $request->input('nomor_surat', '');
+            $result = $nomorValidator->validateForSurat($surat, $nomor, (int) Auth::id(), true);
+
+            if (! $result['valid']) {
+                return response()->json([
+                    'valid' => false,
+                    'status' => $result['status'],
+                    'message' => $result['message'],
+                    'errors' => [
+                        'nomor_surat' => [$result['message']],
+                    ],
+                ], 422);
+            }
+
+            return response()->json([
+                'valid' => true,
+                'status' => $result['status'],
+                'nomor_surat' => $result['normalized'],
+                'message' => $result['message'],
+            ]);
+        })->name('admin.surat.validasi-nomor');
+
+        /*
+        |----------------------------------------------------------------------
+        | B-24 B: GENERATE & SIMPAN DOKUMEN PDF FINAL KE STORAGE SERVER
+        |----------------------------------------------------------------------
+        */
+        Route::post('/admin/surat/{id}/generate-pdf', function ($id, Request $request, SuratPdfService $pdfService) {
+            $surat = SuratPengajuan::with(['user', 'jenisSurat', 'personel'])->findOrFail($id);
+
+            if ($surat->status === 'draf') {
+                abort(400, 'PDF final tidak dapat dibuat untuk surat berstatus draf.');
+            }
+
+            $path = $pdfService->generateAndStore($surat, true);
+
+            Log::info('[AUDIT_SURAT] Dokumen PDF final diterbitkan dan disimpan', [
+                'surat_id' => $surat->id,
+                'nomor_surat' => $surat->nomor_surat,
+                'actor_id' => Auth::id(),
+                'pdf_path' => $path,
+            ]);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'ok',
+                    'message' => 'Dokumen PDF final berhasil dibuat dan disimpan.',
+                    'pdf_path' => $path,
+                    'pdf_generated_at' => optional($surat->pdf_generated_at)->toIso8601String(),
+                ]);
+            }
+
+            return redirect()->back()->with('success', 'Dokumen PDF final berhasil dibuat dan disimpan.');
+        })->name('admin.surat.generate-pdf');
+
+        Route::post('/admin/surat/{id}/finalisasi', function (
+            $id,
+            Request $request,
+            NomorSuratValidator $nomorValidator,
+            SuratPdfService $pdfService
+        ) {
+            $surat = SuratPengajuan::with(['user', 'jenisSurat', 'personel'])->findOrFail($id);
 
             // Surat berstatus draf tidak boleh diakses oleh Admin TU
             if ($surat->status === 'draf') {
@@ -2129,38 +2205,53 @@ Route::post('/notifikasi/read-all', function () {
             }
 
             if (! in_array($surat->status, ['menunggu_admin_final', 'disetujui_kaprodi'], true)) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Surat belum berada pada tahap finalisasi Admin TU.',
+                    ], 400);
+                }
+
                 return redirect('/admin/dashboard');
             }
 
-            //  VALIDASI INPUT
+            // VALIDASI INPUT DASAR
             $request->validate([
-                'nomor_surat' => ['required', 'string', 'min:5', 'max:100', 'regex:/^[0-9A-Za-z\/\.\-]+$/'],
+                'nomor_surat' => ['required', 'string', 'min:5', 'max:100'],
                 'tanggal_ttd' => 'required|date',
             ], [
-                'nomor_surat.regex' => 'Format nomor surat tidak valid. Hanya boleh memuat huruf, angka, garis miring (/), titik (.), dan tanda hubung (-).',
+                'nomor_surat.required' => 'Nomor surat wajib diisi sebelum finalisasi.',
                 'nomor_surat.min' => 'Format nomor surat tidak valid. Minimal 5 karakter.',
                 'nomor_surat.max' => 'Format nomor surat tidak valid. Maksimal 100 karakter.',
             ]);
 
-            $nomorSuratBaru = $request->input('nomor_surat');
+            // B-24 A: Validasi pola format resmi fakultas dan keunikan nomor surat + catat riwayat.
+            $validasiNomor = $nomorValidator->validateForSurat(
+                $surat,
+                (string) $request->input('nomor_surat'),
+                (int) Auth::id(),
+                true
+            );
 
-            // =========================
-            // Cek nomor surat duplikat
-            // =========================
-            $exists = SuratPengajuan::where('nomor_surat', $nomorSuratBaru)
-                        ->where('id', '<>', $surat->id)
-                        ->exists();
+            if (! $validasiNomor['valid']) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => $validasiNomor['message'],
+                        'errors' => [
+                            'nomor_surat' => [$validasiNomor['message']],
+                        ],
+                    ], 422);
+                }
 
-            if ($exists) {
-                return redirect()->back()
-                    ->with('error', 'Nomor surat "' . $nomorSuratBaru . '" sudah digunakan!')
-                    ->withInput();
+                throw ValidationException::withMessages([
+                    'nomor_surat' => $validasiNomor['message'],
+                ]);
             }
+
+            $nomorSuratBaru = $validasiNomor['normalized'];
 
             // =========================
             // Finalisasi surat
             // =========================
-            // GABUNG TANGGAL + JAM FINALISASI
             $tanggalTTD = Carbon::parse($request->tanggal_ttd)
                 ->setTimeFromTimeString(now()->format('H:i:s'));
 
@@ -2168,20 +2259,42 @@ Route::post('/notifikasi/read-all', function () {
                 'status' => 'disetujui_final',
                 'nomor_surat' => $nomorSuratBaru,
                 'tanggal_disetujui_final' => $tanggalTTD,
-                'penandatangan' => 'Dr. Ummi Azizah Rachmawati, M.Kom.',
+                'penandatangan' => $surat->penandatangan ?: 'Dr. Ummi Azizah Rachmawati, M.Kom.',
                 'qr_token' => $surat->qr_token ?? Str::uuid(),
             ]);
 
-            // notif ke DOSEN
+            // B-24 B: Buat dan simpan berkas PDF final di penyimpanan server.
+            $pdfService->generateAndStore($surat->fresh(['user', 'jenisSurat', 'personel']), true);
+
+            Log::info('[AUDIT_SURAT] Finalisasi surat oleh Admin TU', [
+                'surat_id' => $surat->id,
+                'nomor_surat' => $nomorSuratBaru,
+                'actor_id' => Auth::id(),
+            ]);
+
+            // notif ke pengusul
+            $targetUrl = $surat->user->role === 'dosen'
+                ? '/dosen/surat/' . $surat->id
+                : '/mahasiswa/surat/' . $surat->id;
+
             pushNotif(
                 $surat->user_id,
                 'Surat Telah Terbit',
                 'Surat "' . $surat->jenisSurat->nama . '" telah selesai dan siap diunduh',
-                '/dosen/surat/' . $surat->id
+                $targetUrl
             );
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'ok',
+                    'message' => 'Surat berhasil difinalisasi dan PDF resmi telah diterbitkan.',
+                    'nomor_surat' => $nomorSuratBaru,
+                    'pdf_path' => $surat->fresh()->pdf_path,
+                ]);
+            }
+
             return redirect('/admin/dashboard')
-                ->with('success','Surat dosen berhasil difinalisasi');
+                ->with('success', 'Surat berhasil difinalisasi');
         });
 
         Route::post('/admin/surat/{id}/tolak', function (Request $request, $id) {
@@ -3105,7 +3218,7 @@ Route::post('/notifikasi/read-all', function () {
                 ->where('is_read', false)
                 ->update(['is_read'=>true,'read_at'=>now()]);
 
-            $surat = SuratPengajuan::with(['user','jenisSurat'])
+            $surat = SuratPengajuan::with(['user', 'jenisSurat', 'pemutusDekan'])
                     ->whereHas('jenisSurat', fn ($q) =>
                         $q->whereJsonContains('alur','dekan')
                     )
@@ -3114,30 +3227,49 @@ Route::post('/notifikasi/read-all', function () {
                 return view('surat.detail', compact('surat'));
             });
 
-        Route::post('/dekan/surat/{id}/setujui', function ($id) {
+        Route::post('/dekan/surat/{id}/setujui', function (
+            $id,
+            Request $request,
+            NomorSuratValidator $nomorValidator,
+            SuratPdfService $pdfService
+        ) {
+            $surat = SuratPengajuan::with(['user', 'jenisSurat', 'personel'])->findOrFail($id);
 
-            $surat = SuratPengajuan::with(['user','jenisSurat'])->findOrFail($id);
-
-            // Surat berstatus draf tidak boleh diakses oleh Admin TU
             if ($surat->status === 'draf') {
                 abort(404, 'Surat masih berstatus draf oleh pengusul.');
             }
 
             if ($surat->status !== 'menunggu_dekan') {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Surat tidak berada pada antrean persetujuan Dekan.',
+                    ], 422);
+                }
+
                 return redirect('/dekan/dashboard');
             }
 
+            $waktuKeputusan = now();
+
             // ============================
-            // JIKA DOSEN → KIRIM KE ADMIN
+            // JIKA DOSEN → KIRIM KE ADMIN FINALISASI
             // ============================
             if ($surat->user->role === 'dosen') {
-
                 $surat->update([
-                    'status' => 'menunggu_admin_final'
+                    'status' => 'menunggu_admin_final',
+                    'diputuskan_dekan_at' => $waktuKeputusan,
+                    'diputuskan_dekan_oleh' => Auth::id(),
+                    'keputusan_dekan' => 'disetujui',
+                    'alasan_tolak' => null,
                 ]);
 
-                // 🔔 notif ke ADMIN
-                foreach (\App\Models\User::where('role','admin')->get() as $admin) {
+                Log::info('[AUDIT_SURAT] Keputusan akhir Dekan: disetujui (lanjut finalisasi Admin TU)', [
+                    'surat_id' => $surat->id,
+                    'actor_id' => Auth::id(),
+                    'diputuskan_dekan_at' => $waktuKeputusan->toIso8601String(),
+                ]);
+
+                foreach (\App\Models\User::where('role', 'admin')->get() as $admin) {
                     pushNotif(
                         $admin->id,
                         'Finalisasi Surat Dosen',
@@ -3147,21 +3279,37 @@ Route::post('/notifikasi/read-all', function () {
                 }
 
                 return redirect('/dekan/dashboard')
-                    ->with('success','Surat disetujui & dikirim ke Admin');
-
+                    ->with('success', 'Surat disetujui & dikirim ke Admin');
             }
 
             // ============================
             // JIKA MAHASISWA → LANGSUNG FINAL
             // ============================
+            $nomorSurat = generateNomorSurat($surat);
+
             $surat->status = 'disetujui_final';
-            $surat->tanggal_disetujui_final = now();
-            $surat->nomor_surat = generateNomorSurat($surat);
+            $surat->diputuskan_dekan_at = $waktuKeputusan;
+            $surat->diputuskan_dekan_oleh = Auth::id();
+            $surat->keputusan_dekan = 'disetujui';
+            $surat->alasan_tolak = null;
+            $surat->tanggal_disetujui_final = $waktuKeputusan;
+            $surat->nomor_surat = $nomorSurat;
             $surat->qr_token = $surat->qr_token ?? Str::uuid();
-            $surat->penandatangan = 'Dr. Ummi Azizah Rachmawati, M.Kom.';
+            $surat->penandatangan = Auth::user()->name ?: 'Dr. Ummi Azizah Rachmawati, M.Kom.';
             $surat->save();
 
-            // notif ke MAHASISWA
+            if ($nomorSurat !== null) {
+                $nomorValidator->validateForSurat($surat, $nomorSurat, (int) Auth::id(), true);
+                $pdfService->generateAndStore($surat->fresh(['user', 'jenisSurat', 'personel']), true);
+            }
+
+            Log::info('[AUDIT_SURAT] Keputusan akhir Dekan: disetujui final', [
+                'surat_id' => $surat->id,
+                'nomor_surat' => $nomorSurat,
+                'actor_id' => Auth::id(),
+                'diputuskan_dekan_at' => $waktuKeputusan->toIso8601String(),
+            ]);
+
             pushNotif(
                 $surat->user_id,
                 'Surat Disetujui',
@@ -3170,37 +3318,64 @@ Route::post('/notifikasi/read-all', function () {
             );
 
             return redirect('/dekan/dashboard')
-                ->with('success','Surat mahasiswa disetujui final');
+                ->with('success', 'Surat mahasiswa disetujui final');
         });
 
         Route::post('/dekan/surat/{id}/tolak', function (Request $request, $id) {
+            $surat = SuratPengajuan::with(['user', 'jenisSurat'])->findOrFail($id);
+
+            if ($surat->status === 'draf') {
+                abort(404, 'Surat masih berstatus draf oleh pengusul.');
+            }
+
+            if ($surat->status !== 'menunggu_dekan') {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Surat tidak berada pada antrean persetujuan Dekan.',
+                    ], 422);
+                }
+
+                return redirect('/dekan/dashboard');
+            }
+
+            // Normalisasi spasi sebelum validasi agar alasan berisi spasi saja tetap ditolak.
+            $request->merge([
+                'alasan_tolak' => TextNormalizer::collapse((string) $request->input('alasan_tolak', '')),
+            ]);
 
             $validated = $request->validate([
-                'alasan_tolak' => ['nullable', 'string', 'min:5', 'max:500', 'regex:/^[^<>]*$/'],
+                'alasan_tolak' => ['required', 'string', 'min:5', 'max:500', 'regex:/^[^<>]*$/'],
             ], [
+                'alasan_tolak.required' => 'Alasan penolakan wajib diisi oleh Dekan.',
                 'alasan_tolak.regex' => 'Alasan penolakan tidak boleh mengandung tag HTML atau karakter khusus.',
                 'alasan_tolak.min' => 'Alasan penolakan minimal 5 karakter.',
                 'alasan_tolak.max' => 'Alasan penolakan maksimal 500 karakter.',
             ]);
 
-            $surat = SuratPengajuan::findOrFail($id);
+            $waktuKeputusan = now();
+
             $surat->update([
                 'status' => 'ditolak',
-                'alasan_tolak' => $validated['alasan_tolak'] ?? $surat->alasan_tolak,
+                'alasan_tolak' => $validated['alasan_tolak'],
+                'diputuskan_dekan_at' => $waktuKeputusan,
+                'diputuskan_dekan_oleh' => Auth::id(),
+                'keputusan_dekan' => 'ditolak',
+            ]);
+
+            Log::info('[AUDIT_SURAT] Keputusan akhir Dekan: ditolak', [
+                'surat_id' => $surat->id,
+                'actor_id' => Auth::id(),
+                'diputuskan_dekan_at' => $waktuKeputusan->toIso8601String(),
             ]);
 
             $route = $surat->user->role === 'dosen'
                 ? '/dosen/surat/' . $surat->id
                 : '/mahasiswa/surat/' . $surat->id;
 
-            $target = $surat->user->role === 'dosen'
-                ? 'Dosen'
-                : 'Mahasiswa';
-
             pushNotif(
                 $surat->user_id,
                 'Surat Ditolak',
-                'Pengajuan "' . $surat->jenisSurat->nama . '" ditolak oleh Dekan',
+                'Pengajuan "' . $surat->jenisSurat->nama . '" ditolak oleh Dekan: ' . $validated['alasan_tolak'],
                 $route
             );
 

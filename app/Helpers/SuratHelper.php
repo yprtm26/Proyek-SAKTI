@@ -134,6 +134,13 @@ if (!function_exists('labelFieldSurat')) {
             'jam_selesai' => 'Jam Selesai',
             'semester' => 'Semester',
             'judul' => 'Judul',
+            'dasar_penugasan' => 'Dasar / Latar Belakang Penugasan',
+            'agenda' => 'Agenda / Rincian Tugas',
+            'status_dosen' => 'Status Dosen',
+            'daftar_mata_kuliah' => 'Daftar Mata Kuliah Diampu',
+            'jenis_program' => 'Jenis Program',
+            'daftar_bimbingan' => 'Daftar Mahasiswa Bimbingan',
+            'kategori_kegiatan' => 'Kategori Kegiatan',
         ];
 
         return $kamus[$field] ?? ucwords(str_replace('_', ' ', $field));
@@ -161,6 +168,8 @@ if (!function_exists('tipeFieldSurat')) {
             'judul_karya',
             'judul',
             'nama_kegiatan',
+            'dasar_penugasan',
+            'agenda',
         ], true)) {
             return 'textarea';
         }
@@ -190,5 +199,58 @@ if (!function_exists('tipeFieldSurat')) {
         }
 
         return 'text';
+    }
+}
+
+if (!function_exists('formatRentangTanggalSurat')) {
+    /**
+     * Format rentang tanggal kegiatan ke bahasa Indonesia (gaya surat tugas FTI).
+     */
+    function formatRentangTanggalSurat(?string $mulai, ?string $selesai = null): string
+    {
+        $mulai = trim((string) $mulai);
+        $selesai = trim((string) $selesai);
+
+        if ($mulai === '') {
+            return '-';
+        }
+
+        try {
+            $start = \Carbon\Carbon::parse($mulai)->locale('id');
+            if ($selesai === '' || $selesai === $mulai) {
+                return $start->translatedFormat('l, d F Y');
+            }
+
+            $end = \Carbon\Carbon::parse($selesai)->locale('id');
+            if ($start->isSameMonth($end) && $start->isSameYear($end)) {
+                return $start->translatedFormat('l') . '–' . $end->translatedFormat('l')
+                    . ', ' . $start->format('d') . '–' . $end->translatedFormat('d F Y');
+            }
+
+            return $start->translatedFormat('d F Y') . ' – ' . $end->translatedFormat('d F Y');
+        } catch (\Throwable) {
+            return $selesai !== '' && $selesai !== $mulai ? "{$mulai} – {$selesai}" : $mulai;
+        }
+    }
+}
+
+if (!function_exists('formatRentangWaktuSurat')) {
+    /**
+     * Format rentang waktu kegiatan ke gaya surat tugas FTI (Pk. 09.00 – 11.30 WIB).
+     */
+    function formatRentangWaktuSurat(?string $mulai, ?string $selesai = null): string
+    {
+        $mulai = str_replace(':', '.', trim((string) $mulai));
+        $selesai = str_replace(':', '.', trim((string) $selesai));
+
+        if ($mulai === '') {
+            return '-';
+        }
+
+        if ($selesai === '' || $selesai === $mulai) {
+            return 'Pk. ' . $mulai . ' WIB - selesai';
+        }
+
+        return 'Pk. ' . $mulai . ' – ' . $selesai . ' WIB';
     }
 }

@@ -18,10 +18,15 @@ class SuratPengajuan extends Model
         'alasan_tolak',
         'catatan_revisi',
         'diverifikasi_tu_at',
+        'diputuskan_dekan_at',
+        'diputuskan_dekan_oleh',
+        'keputusan_dekan',
         'nomor_surat',
         'tanggal_disetujui_final',
         'qr_token',
         'penandatangan',
+        'pdf_path',
+        'pdf_generated_at',
     ];
 
     protected $casts = [
@@ -29,7 +34,9 @@ class SuratPengajuan extends Model
         'alasan_tolak' => 'string',
         'catatan_revisi' => 'string',
         'diverifikasi_tu_at' => 'datetime',
+        'diputuskan_dekan_at' => 'datetime',
         'tanggal_disetujui_final' => 'datetime',
+        'pdf_generated_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
@@ -70,6 +77,22 @@ class SuratPengajuan extends Model
     public function personel()
     {
         return $this->hasMany(SuratPersonel::class, 'surat_pengajuan_id')->orderBy('urutan');
+    }
+
+    /**
+     * B-24 A: Riwayat validasi dan perubahan nomor surat.
+     */
+    public function nomorSuratLogs()
+    {
+        return $this->hasMany(NomorSuratLog::class, 'surat_pengajuan_id')->latest('id');
+    }
+
+    /**
+     * B-23 A: Pejabat Dekan yang menetapkan keputusan akhir.
+     */
+    public function pemutusDekan()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'diputuskan_dekan_oleh');
     }
 
     /**

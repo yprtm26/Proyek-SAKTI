@@ -147,6 +147,8 @@ boleh mengakses menu dan endpoint apa pada aplikasi SAKTI.
 | POST | `/admin/surat/{id}/verifikasi` |
 | POST | `/admin/surat/{id}/revisi` |
 | POST | `/admin/surat/{id}/tolak` |
+| POST | `/admin/surat/{id}/validasi-nomor` |
+| POST | `/admin/surat/{id}/generate-pdf` |
 | POST | `/admin/surat/{id}/finalisasi` |
 | GET | `/admin/surat/export/excel` |
 | GET | `/admin/disposisi` |
@@ -175,8 +177,8 @@ boleh mengakses menu dan endpoint apa pada aplikasi SAKTI.
 | GET | `/dekan/dashboard-dosen` |
 | GET | `/dekan/surat` |
 | GET | `/dekan/surat/{id}` |
-| POST | `/dekan/surat/{id}/setujui` |
-| POST | `/dekan/surat/{id}/tolak` |
+| POST | `/dekan/surat/{id}/setujui` (mencatat timestamp & keputusan akhir Dekan; mahasiswa langsung terbit nomor & PDF final) |
+| POST | `/dekan/surat/{id}/tolak` (`alasan_tolak` **wajib** minimal 5 karakter, mencatat timestamp & keputusan akhir Dekan) |
 
 ### 4.8 Administrator (`role:administrator`)
 

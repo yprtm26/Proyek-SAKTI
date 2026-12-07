@@ -344,5 +344,134 @@ class JenisSuratDosenSeeder extends Seeder
                 'perlu_dekan' => true,
             ]
         );
+
+        JenisSurat::updateOrCreate(
+            [
+                'slug' => 'surat-tugas-pkm'
+            ],
+            [
+                'nama' => 'Surat Tugas Pengabdian kepada Masyarakat (PkM / P2M)',
+                'slug' => 'surat-tugas-pkm',
+                'kode' => 'ST PM.00',
+                'target_user' => 'dosen',
+                'aktif' => true,
+
+                'fields' => [
+                    'nama_dosen',
+                    'perihal',
+                    'dasar_penugasan',
+                    'personel',
+                    'tanggal_mulai',
+                    'tanggal_selesai',
+                    'waktu_mulai',
+                    'waktu_selesai',
+                    'nama_tempat',
+                    'kota',
+                    'agenda',
+                ],
+
+                'alur' => [
+                    'admin',
+                    'dekan'
+                ],
+
+                'perlu_dekan' => true,
+            ]
+        );
+
+        JenisSurat::updateOrCreate(
+            [
+                'slug' => 'surat-tugas-pengampu-mata-kuliah'
+            ],
+            [
+                'nama' => 'Surat Tugas Pengampu Mata Kuliah',
+                'slug' => 'surat-tugas-pengampu-mata-kuliah',
+                'kode' => 'ST PP.20.07',
+                'target_user' => 'dosen',
+                'aktif' => true,
+
+                'fields' => [
+                    'nama_dosen',
+                    'status_dosen',
+                    'semester',
+                    'tahun_akademik',
+                    'prodi',
+                    'daftar_mata_kuliah',
+                ],
+
+                'alur' => [
+                    'admin',
+                    'dekan'
+                ],
+
+                'perlu_dekan' => true,
+            ]
+        );
+
+        JenisSurat::updateOrCreate(
+            [
+                'slug' => 'surat-tugas-pembimbing-mbkm'
+            ],
+            [
+                'nama' => 'Surat Tugas Pembimbing MBKM / Magang / KKN',
+                'slug' => 'surat-tugas-pembimbing-mbkm',
+                'kode' => 'ST PP.20.07',
+                'target_user' => 'dosen',
+                'aktif' => true,
+
+                'fields' => [
+                    'nama_dosen',
+                    'jenis_program',
+                    'semester',
+                    'tahun_akademik',
+                    'prodi',
+                    'tanggal_mulai',
+                    'tanggal_selesai',
+                    'daftar_bimbingan',
+                ],
+
+                'alur' => [
+                    'admin',
+                    'dekan'
+                ],
+
+                'perlu_dekan' => true,
+            ]
+        );
+
+        JenisSurat::updateOrCreate(
+            [
+                'slug' => 'surat-tugas-kegiatan-umum'
+            ],
+            [
+                'nama' => 'Surat Tugas Kegiatan / Penugasan Umum',
+                'slug' => 'surat-tugas-kegiatan-umum',
+                'kode' => 'ST KP.40',
+                'target_user' => 'dosen',
+                'aktif' => true,
+
+                'fields' => [
+                    'nama_dosen',
+                    'kategori_kegiatan',
+                    'perihal',
+                    'dasar_penugasan',
+                    'personel',
+                    'tanggal_mulai',
+                    'tanggal_selesai',
+                    'waktu_mulai',
+                    'waktu_selesai',
+                    'nama_tempat',
+                    'kota',
+                    'agenda',
+                ],
+
+                'alur' => [
+                    'admin',
+                    'dekan'
+                ],
+
+                'perlu_dekan' => true,
+            ]
+        );
     }
 }
