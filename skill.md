@@ -162,7 +162,7 @@ php vendor/bin/phpunit --testdox
 
 ## Dokumentasi Terkait
 
-- `docs/PRD_SAKTI_Sprout_Apex.md` — Product Requirements Document
+- `README.md` — dokumentasi proyek & Product Requirements Document (PRD)
 - `docs/hak-akses.md` — aturan hak akses per role (sumber kebenaran)
 - `docs/progres-sprint-1.md` — ringkasan Sprint 1
 - `docs/progres-sprint-2.md` — ringkasan Sprint 2

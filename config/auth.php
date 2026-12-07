@@ -20,6 +20,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Local-Only Authentication Mode (Development)
+    |--------------------------------------------------------------------------
+    |
+    | Hanya dapat aktif ketika APP_ENV=local dan AUTH_LOCAL_ONLY=true untuk
+    | menguji akun seeder di localhost tanpa koneksi/VPN ke server LDAP.
+    | Di luar environment local, autentikasi selalu memakai LDAP fail-closed.
+    |
+    */
+
+    'local_only' => env('APP_ENV') === 'local'
+        && filter_var(env('AUTH_LOCAL_ONLY', false), FILTER_VALIDATE_BOOL),
+
+    /*
+    |--------------------------------------------------------------------------
     | Authentication Guards
     |--------------------------------------------------------------------------
     |
@@ -60,33 +74,21 @@ return [
     */
 
     'providers' => [
-        // 'users' => [
-        //     'driver' => 'eloquent',
-        //     'model' => env('AUTH_MODEL', App\Models\User::class),
-        // ],
-
-        'users' => [
-            'driver' => 'ldap',
-            'model' => LdapRecord\Models\OpenLDAP\User::class,
-            'rules' => [],
-            'database' => [
-                'model' => App\Models\User::class,
-                'sync_passwords' => false,
-                'sync_attributes' => \App\Ldap\AttributeHandler::class,
-                // 'sync_attributes' => [
-                //     'name' => 'displayName',
-                //     'username' => 'cn',
-                //     'email' => 'mailAlternateAddress',
-                //     'emailyarsi' => 'mail',
-                //     'telephonenumber' => 'telephoneNumber'
-                // ],
+        'users' => env('APP_ENV') === 'local' && filter_var(env('AUTH_LOCAL_ONLY', false), FILTER_VALIDATE_BOOL)
+            ? [
+                'driver' => 'eloquent',
+                'model' => env('AUTH_MODEL', App\Models\User::class),
+            ]
+            : [
+                'driver' => 'ldap',
+                'model' => LdapRecord\Models\OpenLDAP\User::class,
+                'rules' => [],
+                'database' => [
+                    'model' => App\Models\User::class,
+                    'sync_passwords' => false,
+                    'sync_attributes' => \App\Ldap\AttributeHandler::class,
+                ],
             ],
-        ],
-
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
     ],
 
     /*

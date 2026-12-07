@@ -113,39 +113,46 @@ class AuthController extends Controller
             ]);
         }
 
-        $credentials = [
-            'cn' => $request->username,
-            'password' => $request->password,
-            'fallback' => [
+        if ($this->shouldUseLocalAuthOnly()) {
+            $loginSuccess = Auth::attempt([
                 'username' => $request->username,
                 'password' => $request->password,
-            ],
-        ];
-
-        // Gagal Aman (Fail-Closed): cek konektivitas LDAP lebih dahulu.
-        // Tanpa preflight, LdapRecord dapat menelan exception koneksi dan
-        // fallback ke password database, sehingga login bisa lolos saat LDAP mati.
-        try {
-            $this->ldap->ensureAvailable();
-            $loginSuccess = Auth::attempt($credentials);
-        } catch (\Throwable $e) {
-            $incidentId = 'ERR-' . date('Ymd') . '-' . strtoupper(Str::random(4));
-            Log::error(
-                '[SYSTEM_ERROR] Gangguan Layanan Autentikasi/LDAP: '.SensitiveDataSanitizer::message($e->getMessage()),
-                [
-                    'incident_id' => $incidentId,
-                    'identifier'  => SensitiveDataSanitizer::identifier($request->username),
-                    'ip_address'  => $request->ip(),
-                    'exception'   => get_class($e),
-                    'file'        => basename($e->getFile()) . ':' . $e->getLine(),
-                ]
-            );
-
-            SecurityAuditLogger::logLoginFailed($request->username, $request, "Layanan Autentikasi Gagal / Fail-Closed ({$incidentId})");
-
-            return back()->withInput($request->only('username'))->withErrors([
-                'username' => "Layanan autentikasi kampus sedang mengalami gangguan teknis. Permintaan ditolak demi keamanan (ID: {$incidentId}).",
             ]);
+        } else {
+            $credentials = [
+                'cn' => $request->username,
+                'password' => $request->password,
+                'fallback' => [
+                    'username' => $request->username,
+                    'password' => $request->password,
+                ],
+            ];
+
+            // Gagal Aman (Fail-Closed): cek konektivitas LDAP lebih dahulu.
+            // Tanpa preflight, LdapRecord dapat menelan exception koneksi dan
+            // fallback ke password database, sehingga login bisa lolos saat LDAP mati.
+            try {
+                $this->ldap->ensureAvailable();
+                $loginSuccess = Auth::attempt($credentials);
+            } catch (\Throwable $e) {
+                $incidentId = 'ERR-' . date('Ymd') . '-' . strtoupper(Str::random(4));
+                Log::error(
+                    '[SYSTEM_ERROR] Gangguan Layanan Autentikasi/LDAP: '.SensitiveDataSanitizer::message($e->getMessage()),
+                    [
+                        'incident_id' => $incidentId,
+                        'identifier'  => SensitiveDataSanitizer::identifier($request->username),
+                        'ip_address'  => $request->ip(),
+                        'exception'   => get_class($e),
+                        'file'        => basename($e->getFile()) . ':' . $e->getLine(),
+                    ]
+                );
+
+                SecurityAuditLogger::logLoginFailed($request->username, $request, "Layanan Autentikasi Gagal / Fail-Closed ({$incidentId})");
+
+                return back()->withInput($request->only('username'))->withErrors([
+                    'username' => "Layanan autentikasi kampus sedang mengalami gangguan teknis. Permintaan ditolak demi keamanan (ID: {$incidentId}).",
+                ]);
+            }
         }
 
         if ($loginSuccess) {
@@ -223,6 +230,13 @@ class AuthController extends Controller
         return back()->withInput($request->only('username'))->withErrors([
             'username' => 'Username atau password salah.',
         ]);
+    }
+
+    private function shouldUseLocalAuthOnly(): bool
+    {
+        return app()->environment('local')
+            && (bool) config('auth.local_only', false)
+            && config('auth.providers.users.driver') === 'eloquent';
     }
 
     /**
