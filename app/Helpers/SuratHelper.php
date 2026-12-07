@@ -42,6 +42,19 @@ if (!function_exists('namaPenandatangan')) {
     }
 }
 
+if (!function_exists('lokasiSurat')) {
+    /**
+     * B-17: ambil nama tempat/gedung dan kota/kabupaten dari data surat
+     * dengan fallback ke field gabungan lama.
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    function lokasiSurat($surat): array
+    {
+        return \App\Support\LocationFields::extract((array) ($surat->data ?? []));
+    }
+}
+
 if (!function_exists('labelFieldSurat')) {
     /**
      * Label ramah pengguna untuk field dinamis template surat.
@@ -109,6 +122,8 @@ if (!function_exists('labelFieldSurat')) {
             'kepada' => 'Kepada',
             'instansi' => 'Instansi',
             'tempat' => 'Tempat',
+            'nama_tempat' => 'Nama Tempat / Gedung',
+            'kota' => 'Kota / Kabupaten',
             'tanggal' => 'Tanggal',
             'waktu' => 'Waktu',
             'waktu_mulai' => 'Waktu Mulai',

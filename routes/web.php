@@ -20,11 +20,14 @@ use App\Models\JenisSurat;
 use App\Models\Semester;
 use App\Models\SuratPengajuan;
 use App\Models\SumberDaya;
+use App\Models\RoleAuditLog;
 use App\Support\DateRange;
 use App\Support\DynamicSuratValidator;
+use App\Support\LocationFields;
 use App\Support\MasterData;
 use App\Support\SuratPersonelSync;
 use App\Support\SuratPreview;
+use App\Support\TextNormalizer;
 use App\Support\TimeRange;
 use App\Exports\SuratPengajuanExport;
 use App\Exports\DisposisiExport;
@@ -155,7 +158,7 @@ Route::post('/surat/draf', function (Request $request) {
     // Hanya field yang dikenal template (plus field form lama) yang disimpan.
     $fieldDiizinkan = array_values(array_unique(array_merge(
         (array) ($jenisSurat->fields ?? []),
-        ['mahasiswa', 'anggota', 'anggota_tim', 'personel', 'label_lampiran']
+        ['nama_tempat', 'kota', 'mahasiswa', 'anggota', 'anggota_tim', 'personel', 'label_lampiran']
     )));
 
     // B-02: identitas pengusul tidak boleh dipercaya dari request.
@@ -204,10 +207,15 @@ Route::post('/surat/draf', function (Request $request) {
         }
     }
 
+    $dataDraf = TextNormalizer::normalizeData($dataDraf);
+    $kolomLokasi = LocationFields::columns($dataDraf);
+
     $draf = SuratPengajuan::create([
         'user_id'        => Auth::id(),
         'jenis_surat_id' => $jenisSurat->id,
         'data'           => $dataDraf,
+        'nama_tempat'    => $kolomLokasi['nama_tempat'],
+        'kota'           => $kolomLokasi['kota'],
         'status'         => 'draf',
     ]);
 
@@ -759,10 +767,15 @@ Route::post('/notifikasi/read-all', function () {
                 $validated['anggota'][0]['nama'] = Auth::user()->name;
             }
 
+            $dataSurat = TextNormalizer::normalizeData($validated);
+            $kolomLokasi = LocationFields::columns($dataSurat);
+
             $surat = SuratPengajuan::create([
                 'user_id' => Auth::id(),
                 'jenis_surat_id' => $jenisSurat->id,
-                'data' => $validated,
+                'data' => $dataSurat,
+                'nama_tempat' => $kolomLokasi['nama_tempat'],
+                'kota' => $kolomLokasi['kota'],
                 'status' => 'menunggu',
             ]);
 
@@ -885,7 +898,15 @@ Route::post('/notifikasi/read-all', function () {
                     if ($field === 'personel') {
                         continue;
                     }
+                    // B-17: lokasi divalidasi terpisah (mendukung field lama).
+                    if (in_array($field, LocationFields::LEGACY_FIELDS, true)
+                        || in_array($field, ['nama_tempat', 'kota'], true)) {
+                        continue;
+                    }
                     $rules[$field] = 'required';
+                }
+                foreach (LocationFields::rules((array) $jenisSurat->fields, $request) as $field => $locationRules) {
+                    $rules[$field] = $locationRules;
                 }
                 $request->validate($rules);
 
@@ -897,7 +918,7 @@ Route::post('/notifikasi/read-all', function () {
             // Allowlist field + sanitasi XSS
             $fieldDiizinkan = array_values(array_unique(array_merge(
                 (array) ($jenisSurat->fields ?? []),
-                ['mahasiswa', 'anggota', 'anggota_tim', 'personel', 'label_lampiran']
+                ['nama_tempat', 'kota', 'mahasiswa', 'anggota', 'anggota_tim', 'personel', 'label_lampiran']
             )));
 
             $identitasTerkunci = [
@@ -956,9 +977,13 @@ Route::post('/notifikasi/read-all', function () {
 
             $statusBaru = $isDraft ? 'draf' : 'menunggu';
 
+            $dataBaru = TextNormalizer::normalizeData($dataBaru);
+
             $draf->update([
-                'data'   => $dataBaru,
-                'status' => $statusBaru,
+                'data'        => $dataBaru,
+                'nama_tempat' => LocationFields::columns($dataBaru)['nama_tempat'],
+                'kota'        => LocationFields::columns($dataBaru)['kota'],
+                'status'      => $statusBaru,
             ]);
 
             if ($personelRows !== null) {
@@ -1229,10 +1254,15 @@ Route::post('/notifikasi/read-all', function () {
             }
 
             // SIMPAN SURAT
+            $dataSurat = TextNormalizer::normalizeData($data);
+            $kolomLokasi = LocationFields::columns($dataSurat);
+
             $surat = SuratPengajuan::create([
                 'user_id' => Auth::id(),
                 'jenis_surat_id' => $jenisSurat->id,
-                'data' => $data,
+                'data' => $dataSurat,
+                'nama_tempat' => $kolomLokasi['nama_tempat'],
+                'kota' => $kolomLokasi['kota'],
                 'status' => 'menunggu',
             ]);
 
@@ -1370,7 +1400,15 @@ Route::post('/notifikasi/read-all', function () {
                     if ($field === 'personel') {
                         continue;
                     }
+                    // B-17: lokasi divalidasi terpisah (mendukung field lama).
+                    if (in_array($field, LocationFields::LEGACY_FIELDS, true)
+                        || in_array($field, ['nama_tempat', 'kota'], true)) {
+                        continue;
+                    }
                     $rules[$field] = 'required';
+                }
+                foreach (LocationFields::rules((array) $jenisSurat->fields, $request) as $field => $locationRules) {
+                    $rules[$field] = $locationRules;
                 }
                 $request->validate($rules);
 
@@ -1381,7 +1419,7 @@ Route::post('/notifikasi/read-all', function () {
 
             $fieldDiizinkan = array_values(array_unique(array_merge(
                 (array) ($jenisSurat->fields ?? []),
-                ['mahasiswa', 'anggota', 'anggota_tim', 'personel', 'label_lampiran']
+                ['nama_tempat', 'kota', 'mahasiswa', 'anggota', 'anggota_tim', 'personel', 'label_lampiran']
             )));
 
             $identitasTerkunci = [
@@ -1427,9 +1465,13 @@ Route::post('/notifikasi/read-all', function () {
 
             $statusBaru = $isDraft ? 'draf' : 'menunggu';
 
+            $dataBaru = TextNormalizer::normalizeData($dataBaru);
+
             $draf->update([
-                'data'   => $dataBaru,
-                'status' => $statusBaru,
+                'data'        => $dataBaru,
+                'nama_tempat' => LocationFields::columns($dataBaru)['nama_tempat'],
+                'kota'        => LocationFields::columns($dataBaru)['kota'],
+                'status'      => $statusBaru,
             ]);
 
             if ($personelRows !== null) {
@@ -2086,7 +2128,7 @@ Route::post('/notifikasi/read-all', function () {
                 abort(404, 'Surat masih berstatus draf oleh pengusul.');
             }
 
-            if ($surat->status !== 'menunggu_admin_final') {
+            if (! in_array($surat->status, ['menunggu_admin_final', 'disetujui_kaprodi'], true)) {
                 return redirect('/admin/dashboard');
             }
 
@@ -2594,8 +2636,16 @@ Route::post('/notifikasi/read-all', function () {
 
         Route::get('/kaprodi/dashboard', function (Request $request) {
 
+            // B-21: antrean Kaprodi mencakup surat tugas yang sudah Diverifikasi TU
+            // (khusus pengusul dosen) dan surat yang sudah diteruskan Admin TU.
             $query = SuratPengajuan::with(['user','jenisSurat'])
-                ->where('status', 'menunggu_kaprodi')
+                ->where(function ($q) {
+                    $q->where('status', 'menunggu_kaprodi')
+                        ->orWhere(function ($q2) {
+                            $q2->where('status', 'diverifikasi_tu')
+                                ->whereHas('user', fn ($u) => $u->where('role', 'dosen'));
+                        });
+                })
                 ->whereHas('jenisSurat', function ($q) {
                     $q->whereJsonContains('alur', 'kaprodi');
                 })
@@ -2705,25 +2755,76 @@ Route::post('/notifikasi/read-all', function () {
                 ->where('is_read', false)
                 ->update(['is_read'=>true,'read_at'=>now()]);
 
-            $surat = SuratPengajuan::with(['user','jenisSurat'])
-                    ->whereHas('jenisSurat', fn ($q) =>
-                        $q->whereJsonContains('alur','kaprodi')
-                    )
-                    ->whereHas('user', fn ($q) =>
-                        $q->where('prodi', Auth::user()->prodi)
-                    )
-                    ->findOrFail($id);
+            // B-21: Kaprodi hanya boleh membuka surat pada prodinya sendiri.
+            $surat = SuratPengajuan::with(['user','jenisSurat'])->find($id);
 
-                return view('surat.detail', compact('surat'));
-            });;
+            if (! $surat) {
+                abort(404);
+            }
+
+            if ((string) $surat->user?->prodi !== (string) Auth::user()->prodi) {
+                abort(403, 'Anda tidak memiliki akses ke surat dari program studi lain.');
+            }
+
+            if (! in_array('kaprodi', (array) ($surat->jenisSurat?->alur ?? []), true)) {
+                abort(403, 'Surat ini tidak berada pada alur persetujuan Kaprodi.');
+            }
+
+            return view('surat.detail', compact('surat'));
+        });
 
         Route::post('/kaprodi/surat/{id}/setujui', function ($id) {
 
             $surat = SuratPengajuan::with(['user','jenisSurat'])
                 ->findOrFail($id);
 
-            if ($surat->status !== 'menunggu_kaprodi') {
-                return redirect('/kaprodi/dashboard');
+            // B-21: tolak akses lintas prodi dengan 403.
+            if ((string) $surat->user?->prodi !== (string) Auth::user()->prodi) {
+                abort(403, 'Anda tidak memiliki akses ke surat dari program studi lain.');
+            }
+
+            if (! in_array('kaprodi', (array) ($surat->jenisSurat?->alur ?? []), true)) {
+                abort(403, 'Surat ini tidak berada pada alur persetujuan Kaprodi.');
+            }
+
+            // B-21: surat tugas (pengusul dosen) dapat disetujui langsung dari
+            // status Diverifikasi TU. Surat lain tetap menunggu diteruskan Admin TU.
+            $statusDiizinkan = $surat->user->role === 'dosen'
+                ? ['diverifikasi_tu', 'menunggu_kaprodi']
+                : ['menunggu_kaprodi'];
+
+            if (! in_array($surat->status, $statusDiizinkan, true)) {
+                return redirect('/kaprodi/dashboard')
+                    ->with('error', 'Surat tidak berada pada tahap persetujuan Kaprodi.');
+            }
+
+            // B-21: persetujuan surat tugas dosen berhenti di status Disetujui Kaprodi.
+            if ($surat->user->role === 'dosen') {
+                $surat->update([
+                    'status' => 'disetujui_kaprodi',
+                    'alasan_tolak' => null,
+                ]);
+
+                pushNotif(
+                    $surat->user_id,
+                    'Surat Disetujui Kaprodi',
+                    'Surat tugas "' . $surat->jenisSurat->nama . '" telah disetujui Kaprodi.',
+                    '/dosen/surat/' . $surat->id
+                );
+
+                // Beri tahu Admin TU bahwa surat siap difinalisasi.
+                foreach (\App\Models\User::where('role', 'admin')->get() as $admin) {
+                    pushNotif(
+                        $admin->id,
+                        'Surat Tugas Disetujui Kaprodi',
+                        'Surat tugas "' . $surat->jenisSurat->nama . '" dari ' . $surat->user->name
+                            . ' telah disetujui Kaprodi dan siap difinalisasi.',
+                        '/admin/surat/' . $surat->id
+                    );
+                }
+
+                return redirect('/kaprodi/dashboard')
+                    ->with('success', 'Surat tugas disetujui Kaprodi');
             }
 
             // JIKA PERLU DEKAN
@@ -2776,28 +2877,61 @@ Route::post('/notifikasi/read-all', function () {
 
         Route::post('/kaprodi/surat/{id}/tolak', function (Request $request, $id) {
 
+            $surat = SuratPengajuan::with(['user','jenisSurat'])->findOrFail($id);
+
+            // B-21: tolak akses lintas prodi dengan 403.
+            if ((string) $surat->user?->prodi !== (string) Auth::user()->prodi) {
+                abort(403, 'Anda tidak memiliki akses ke surat dari program studi lain.');
+            }
+
+            if (! in_array('kaprodi', (array) ($surat->jenisSurat?->alur ?? []), true)) {
+                abort(403, 'Surat ini tidak berada pada alur persetujuan Kaprodi.');
+            }
+
+            $statusDiizinkan = $surat->user->role === 'dosen'
+                ? ['diverifikasi_tu', 'menunggu_kaprodi']
+                : ['menunggu_kaprodi'];
+
+            if (! in_array($surat->status, $statusDiizinkan, true)) {
+                return redirect('/kaprodi/dashboard')
+                    ->with('error', 'Surat tidak berada pada tahap persetujuan Kaprodi.');
+            }
+
+            // B-21: padatkan spasi lebih dulu agar catatan hanya berisi spasi
+            // tidak lolos validasi dan panjang minimal dihitung dari teks asli.
+            $request->merge([
+                'alasan_tolak' => TextNormalizer::collapse((string) $request->input('alasan_tolak')),
+            ]);
+
+            // B-21: catatan penolakan wajib dan harus terbaca.
             $validated = $request->validate([
-                'alasan_tolak' => ['nullable', 'string', 'min:5', 'max:500', 'regex:/^[^<>]*$/'],
+                'alasan_tolak' => ['required', 'string', 'min:5', 'max:500', 'regex:/^[^<>]*$/'],
             ], [
+                'alasan_tolak.required' => 'Alasan penolakan wajib diisi.',
                 'alasan_tolak.regex' => 'Alasan penolakan tidak boleh mengandung tag HTML atau karakter khusus.',
                 'alasan_tolak.min' => 'Alasan penolakan minimal 5 karakter.',
                 'alasan_tolak.max' => 'Alasan penolakan maksimal 500 karakter.',
             ]);
 
-            $surat = SuratPengajuan::findOrFail($id);
+            $catatan = $validated['alasan_tolak'];
+
             $surat->update([
                 'status' => 'ditolak',
-                'alasan_tolak' => $validated['alasan_tolak'] ?? $surat->alasan_tolak,
+                'alasan_tolak' => $catatan,
             ]);
 
             // ================================
-            // NOTIF KE MAHASISWA
+            // NOTIF KE PENGUSUL
             // ================================
+            $route = $surat->user->role === 'dosen'
+                ? '/dosen/surat/' . $surat->id
+                : '/mahasiswa/surat/' . $surat->id;
+
             pushNotif(
                 $surat->user_id,
                 'Surat Ditolak',
-                'Pengajuan "' . $surat->jenisSurat->nama . '" ditolak oleh Kaprodi',
-                '/mahasiswa/surat/'.$surat->id
+                'Pengajuan "' . $surat->jenisSurat->nama . '" ditolak oleh Kaprodi: ' . $catatan,
+                $route
             );
 
             return redirect('/kaprodi/dashboard')
@@ -2808,7 +2942,7 @@ Route::post('/notifikasi/read-all', function () {
         Route::get('/kaprodi/surat', function (Request $request) {
 
             $query = SuratPengajuan::with(['user','jenisSurat'])
-                ->whereIn('status', ['disetujui_final','ditolak'])
+                ->whereIn('status', ['disetujui_final','disetujui_kaprodi','ditolak'])
                 ->whereHas('jenisSurat', function ($q) {
                     $q->whereJsonContains('alur', 'kaprodi');
                 })
@@ -3205,9 +3339,16 @@ Route::post('/notifikasi/read-all', function () {
         // ================= DASHBOARD ADMINISTRATOR =================
         Route::get('/administrator/dashboard', function () {
 
-            $users = User::whereIn('role', ['admin', 'kaprodi', 'dekan'])->get();
+            // B-04: Super Admin melihat seluruh akun yang terdaftar beserta role aktif.
+            $users = User::orderBy('name')->get();
 
-            return view('administrator.dashboard', compact('users'));
+            // B-04: tampilkan jejak audit perubahan role terakhir.
+            $roleLogs = RoleAuditLog::with(['actor', 'targetUser'])
+                ->latest('created_at')
+                ->limit(20)
+                ->get();
+
+            return view('administrator.dashboard', compact('users', 'roleLogs'));
         });
 
         // ================= FORM TAMBAH AKUN =================
@@ -3249,16 +3390,24 @@ Route::post('/notifikasi/read-all', function () {
         // ================= UBAH ROLE AKUN =================
         Route::post('/administrator/ubah-role/{id}', function (Request $request, $id) {
 
+            // B-04: role yang dapat dialokasikan Super Admin.
+            $daftarRole = ['mahasiswa', 'dosen', 'admin', 'kaprodi', 'dekan', 'administrator'];
+
             $request->validate([
-                'role'  => ['required', Rule::in(['admin', 'kaprodi', 'dekan'])],
+                'role'  => ['required', Rule::in($daftarRole)],
                 'prodi' => ['nullable', 'required_if:role,kaprodi', 'in:TI,PdSI'],
             ]);
 
-            $target = User::whereIn('role', ['admin', 'kaprodi', 'dekan'])
-                ->findOrFail($id);
+            // B-04: Super Admin dapat mengubah role akun pengguna mana pun.
+            $target = User::findOrFail($id);
 
             $oldRole = $target->role;
             $newRole = $request->role;
+
+            // B-04: Sistem mencegah Super Admin menurunkan role akunnya sendiri.
+            if ($target->id === Auth::id() && $newRole !== 'administrator') {
+                abort(403, 'Anda tidak dapat menurunkan role akun Anda sendiri.');
+            }
 
             if ($oldRole === $newRole) {
                 return back()->with('success', 'Role tidak berubah');
@@ -3266,7 +3415,16 @@ Route::post('/notifikasi/read-all', function () {
 
             $target->update([
                 'role'  => $newRole,
-                'prodi' => $newRole === 'kaprodi' ? $request->prodi : null,
+                'prodi' => $newRole === 'kaprodi' ? $request->prodi : $target->prodi,
+            ]);
+
+            // Jejak audit tersimpan di database agar dapat ditampilkan pada dashboard.
+            RoleAuditLog::create([
+                'actor_id'       => Auth::id(),
+                'target_user_id' => $target->id,
+                'role_lama'      => $oldRole,
+                'role_baru'      => $newRole,
+                'ip_address'     => $request->ip(),
             ]);
 
             SecurityAuditLogger::logRoleChanged(
@@ -3283,9 +3441,12 @@ Route::post('/notifikasi/read-all', function () {
         // ================= HAPUS AKUN =================
         Route::delete('/administrator/hapus-akun/{id}', function ($id) {
 
-            User::where('id', $id)
-                ->whereIn('role', ['admin', 'kaprodi', 'dekan'])
-                ->delete();
+            // B-04: dashboard menampilkan seluruh akun; cegah penghapusan akun sendiri.
+            if ((int) $id === Auth::id()) {
+                abort(403, 'Anda tidak dapat menghapus akun Anda sendiri.');
+            }
+
+            User::where('id', $id)->delete();
 
             return back()->with('success', 'Akun berhasil dihapus');
         });

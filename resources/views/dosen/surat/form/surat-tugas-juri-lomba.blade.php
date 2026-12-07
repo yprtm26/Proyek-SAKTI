@@ -96,17 +96,30 @@
             />
         </div>
 
-        {{-- TEMPAT LOMBA --}}
-        <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-                Tempat Lomba
-            </label>
-            <input type="text"
-                   name="tempat_lomba"
-                   value="{{ old('tempat_lomba') }}"
-                   class="w-full border rounded-lg px-3 py-2"
-                   placeholder="Contoh: Universitas YARSI Jakarta"
-                   required>
+        {{-- TEMPAT LOMBA & KOTA (B-17: dipisah agar konsisten) --}}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">
+                    Nama Tempat / Gedung Lomba
+                </label>
+                <input type="text"
+                       name="nama_tempat"
+                       value="{{ old('nama_tempat') }}"
+                       class="w-full border rounded-lg px-3 py-2"
+                       placeholder="Contoh: Universitas YARSI"
+                       required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">
+                    Kota / Kabupaten
+                </label>
+                <input type="text"
+                       name="kota"
+                       value="{{ old('kota') }}"
+                       class="w-full border rounded-lg px-3 py-2"
+                       placeholder="Contoh: Jakarta"
+                       required>
+            </div>
         </div>
 
         {{-- ACTION --}}

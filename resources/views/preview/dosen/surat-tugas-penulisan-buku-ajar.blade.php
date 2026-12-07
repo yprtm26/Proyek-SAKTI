@@ -164,7 +164,7 @@
 <p class="justify" style="margin-top:10px;">
     Untuk menulis buku ajar {{ $surat->data['prodi'] ?? '-' }}
     dan mendaftarkan Surat Pencatatan Ciptaan Buku dengan judul <span class="bold">"{{ $surat->data['judul'] ?? '-' }}"</span>
-    ke {{ $surat->data['tempat'] ?? '' }}
+    ke {{ lokasiSurat($surat)[0] ?? '' }}@if(lokasiSurat($surat)[1]){{ ', ' . lokasiSurat($surat)[1] }}@endif
     pada {{ \Carbon\Carbon::parse($surat->data['tanggal'])->translatedFormat('d F Y') }}.
 </p>
 

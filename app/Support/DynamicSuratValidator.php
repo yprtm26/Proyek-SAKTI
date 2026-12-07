@@ -34,6 +34,13 @@ class DynamicSuratValidator
                 continue;
             }
 
+            // B-17: field lokasi ditangani terpisah agar mendukung form
+            // nama tempat/gedung + kota/kabupaten sekaligus kontrak lama.
+            if (in_array($field, LocationFields::LEGACY_FIELDS, true)
+                || in_array($field, ['nama_tempat', 'kota'], true)) {
+                continue;
+            }
+
             if ($field === 'semester') {
                 $rules['semester'] = MasterData::semesterRules(true, 'paruh');
                 continue;
@@ -79,6 +86,12 @@ class DynamicSuratValidator
             $rules[$field] = $timeRules;
         }
 
+        // B-17: aturan lokasi terpisah (nama tempat/gedung + kota/kabupaten).
+        // Template lama dengan `tempat`/`tempat_lomba` tetap diterima.
+        foreach (LocationFields::rules($fields, $request) as $field => $locationRules) {
+            $rules[$field] = $locationRules;
+        }
+
         $messages = array_merge(
             DateRange::messages($fields),
             TimeRange::messages($fields),
@@ -89,6 +102,8 @@ class DynamicSuratValidator
                 'semester.exists' => 'Semester yang dipilih tidak valid.',
                 'dosen_id.required' => 'Dosen penugas wajib dipilih.',
                 'dosen_id.exists' => 'Dosen penugas yang dipilih tidak valid.',
+                'nama_tempat.required' => 'Nama tempat/gedung wajib diisi.',
+                'kota.required' => 'Kota/kabupaten wajib diisi.',
             ]
         );
 
@@ -105,6 +120,12 @@ class DynamicSuratValidator
                 $validated[$field] = TimeRange::normalize($validated[$field]);
             }
         }
+
+        // B-17: padatkan spasi berulang pada seluruh isian teks.
+        $validated = TextNormalizer::normalizeData($validated);
+
+        // B-17: lengkapi pasangan lokasi terpisah + field gabungan lama.
+        $validated = LocationFields::finalize($validated, $fields);
 
         return $validated;
     }

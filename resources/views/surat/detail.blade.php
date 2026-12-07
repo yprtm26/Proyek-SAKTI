@@ -189,10 +189,19 @@
     </div>
 @endif
 
+@if($errors->has('alasan_tolak'))
+    <div role="alert" class="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900">
+        {{ $errors->first('alasan_tolak') }}
+    </div>
+@endif
+
 {{-- PENTING: hanya role + status yang VALID --}}
 @if(
     ($user->role === 'admin'   && in_array($surat->status, ['menunggu', 'diverifikasi_tu'], true)) ||
-    ($user->role === 'kaprodi' && $surat->status === 'menunggu_kaprodi') ||
+    ($user->role === 'kaprodi' && (
+        $surat->status === 'menunggu_kaprodi' ||
+        ($surat->status === 'diverifikasi_tu' && $surat->user->role === 'dosen')
+    )) ||
     ($user->role === 'dekan'   && $surat->status === 'menunggu_dekan')
 )
 <div class="flex flex-wrap justify-end gap-3">
@@ -228,7 +237,7 @@
 {{-- ================= FINALISASI ADMIN (DOSEN) ================= --}}
 @if(
     $user->role === 'admin' &&
-    $surat->status === 'menunggu_admin_final' &&
+    in_array($surat->status, ['menunggu_admin_final', 'disetujui_kaprodi'], true) &&
     $surat->user->role === 'dosen'
 )
 <div class="flex justify-end gap-3 mt-4">
@@ -327,7 +336,7 @@
               action="/{{ $user->role }}/surat/{{ $surat->id }}/tolak">
             @csrf
 
-            {{-- ADMIN SAJA YANG ADA ALASAN --}}
+            {{-- ADMIN: alasan opsional. KAPRODI: alasan wajib dan dicatat. --}}
             @if($user->role === 'admin')
                 <label class="text-sm text-gray-600">
                     Alasan Penolakan (opsional)
@@ -335,6 +344,24 @@
                 <textarea name="alasan_tolak"
                     class="w-full border rounded px-3 py-2 mt-2"
                     rows="3"></textarea>
+            @elseif($user->role === 'kaprodi')
+                <label for="alasan-tolak-kaprodi" class="text-sm font-medium text-gray-700">
+                    Alasan Penolakan <span class="text-red-600" aria-hidden="true">*</span>
+                </label>
+                <textarea id="alasan-tolak-kaprodi"
+                    name="alasan_tolak"
+                    class="w-full border rounded px-3 py-2 mt-2 @error('alasan_tolak') border-red-500 @enderror"
+                    rows="4"
+                    minlength="5"
+                    maxlength="500"
+                    required
+                    aria-required="true">{{ old('alasan_tolak') }}</textarea>
+                <p class="text-xs text-gray-500 mt-1">
+                    Wajib diisi minimal 5 karakter. Catatan akan disimpan dan ditampilkan pada surat.
+                </p>
+                @error('alasan_tolak')
+                    <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
+                @enderror
             @endif
 
             <div class="flex justify-end gap-3 mt-4">

@@ -155,7 +155,7 @@
     <strong>{{ $surat->data['prodi'] ?? '-' }}</strong>
     dan mendaftarkan Surat Pencatatan Ciptaan Buku dengan judul
     <strong>"{{ $surat->data['judul'] ?? '-' }}"</strong>
-    ke {{ $surat->data['tempat'] ?? '-' }}
+    ke {{ lokasiSurat($surat)[0] ?? '-' }}@if(lokasiSurat($surat)[1]){{ ', ' . lokasiSurat($surat)[1] }}@endif
     pada
     {{
         !empty($surat->data['tanggal'])
