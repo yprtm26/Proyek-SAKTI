@@ -12,6 +12,8 @@ class SuratPengajuan extends Model
         'user_id',
         'jenis_surat_id',
         'data',
+        'nama_tempat',
+        'kota',
         'status',
         'alasan_tolak',
         'catatan_revisi',
@@ -99,7 +101,7 @@ class SuratPengajuan extends Model
      */
     public function scopeAntreanTuAktif($query)
     {
-        return $query->whereIn('status', ['menunggu', 'diverifikasi_tu', 'menunggu_admin_final']);
+        return $query->whereIn('status', ['menunggu', 'diverifikasi_tu', 'menunggu_admin_final', 'disetujui_kaprodi']);
     }
 
     /**

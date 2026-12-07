@@ -152,7 +152,7 @@
 
     <div class="actions">
         <div class="left-actions">
-            @if(in_array($surat->status, ['menunggu', 'menunggu_admin_final'], true))
+            @if(in_array($surat->status, ['menunggu', 'menunggu_admin_final', 'disetujui_kaprodi'], true))
 
                 <form method="POST" action="/admin/surat/{{ $surat->id }}/tolak"
                     onsubmit="return confirm('Yakin ingin MENOLAK surat ini?')"

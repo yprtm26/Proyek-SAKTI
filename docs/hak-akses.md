@@ -14,7 +14,7 @@ boleh mengakses menu dan endpoint apa pada aplikasi SAKTI.
 | Admin TU | `admin` | Memproses, menyetujui, menolak, dan memfinalisasi surat; mengelola disposisi |
 | Kaprodi | `kaprodi` | Menyetujui surat tingkat prodi; melihat arsip fakultas |
 | Dekan | `dekan` | Menyetujui surat tingkat fakultas; menerima disposisi |
-| Administrator | `administrator` | Super admin: mengelola akun admin/kaprodi/dekan |
+| Administrator | `administrator` | Super admin: mengelola akun seluruh pengguna dan mengalokasikan role (B-04) |
 
 > **Penting:** `administrator` **tidak otomatis** memiliki akses ke menu role lain.
 > Aksesnya hanya untuk manajemen akun, kecuali secara eksplisit ditambahkan.
@@ -157,15 +157,15 @@ boleh mengakses menu dan endpoint apa pada aplikasi SAKTI.
 
 ### 4.6 Kaprodi (`role:kaprodi`)
 
-| Method | Endpoint |
-|--------|----------|
-| GET | `/kaprodi/dashboard` |
-| GET | `/kaprodi/surat` |
-| GET | `/kaprodi/surat/{id}` |
-| POST | `/kaprodi/surat/{id}/setujui` |
-| POST | `/kaprodi/surat/{id}/tolak` |
-| GET | `/kaprodi/arsip-fakultas` |
-| GET | `/kaprodi/arsip-fakultas/{id}` |
+| Method | Endpoint | Aturan tambahan |
+|--------|----------|-----------------|
+| GET | `/kaprodi/dashboard` | Antrean surat milik prodi Kaprodi dengan status `diverifikasi_tu` (khusus pengusul dosen) atau `menunggu_kaprodi`, dan template beralur `kaprodi`. |
+| GET | `/kaprodi/surat` | Log surat prodi sendiri (`disetujui_final`, `disetujui_kaprodi`, `ditolak`). |
+| GET | `/kaprodi/surat/{id}` | Hanya surat prodi sendiri; akses lintas prodi ditolak **403**. |
+| POST | `/kaprodi/surat/{id}/setujui` | Hanya prodi sendiri (**403** jika lintas prodi). Surat tugas dosen (status `diverifikasi_tu`/`menunggu_kaprodi`) disetujui menjadi `disetujui_kaprodi`. |
+| POST | `/kaprodi/surat/{id}/tolak` | Hanya prodi sendiri (**403** jika lintas prodi). `alasan_tolak` **wajib** (minimal 5 karakter), disimpan pada surat. |
+| GET | `/kaprodi/arsip-fakultas` | Arsip surat fakultas prodi sendiri (read-only). |
+| GET | `/kaprodi/arsip-fakultas/{id}` | Arsip surat fakultas prodi sendiri (read-only). |
 
 ### 4.7 Dekan (`role:dekan`)
 
@@ -180,12 +180,13 @@ boleh mengakses menu dan endpoint apa pada aplikasi SAKTI.
 
 ### 4.8 Administrator (`role:administrator`)
 
-| Method | Endpoint |
-|--------|----------|
-| GET | `/administrator/dashboard` |
-| GET | `/administrator/tambah-akun` |
-| POST | `/administrator/simpan-akun` |
-| DELETE | `/administrator/hapus-akun/{id}` |
+| Method | Endpoint | Aturan tambahan |
+|--------|----------|-----------------|
+| GET | `/administrator/dashboard` | Menampilkan seluruh akun terdaftar, role aktif, dan riwayat perubahan role. |
+| GET | `/administrator/tambah-akun` | Form tambah akun. |
+| POST | `/administrator/simpan-akun` | Membuat akun baru. |
+| POST | `/administrator/ubah-role/{id}` | Mengubah role akun mana pun. Role yang diizinkan: `mahasiswa`, `dosen`, `admin`, `kaprodi`, `dekan`, `administrator`. Perubahan langsung berlaku. Super Admin tidak boleh menurunkan role akunnya sendiri (**403**). Dicatat pada `role_audit_logs` dan log keamanan. |
+| DELETE | `/administrator/hapus-akun/{id}` | Menghapus akun selain akun sendiri (**403** untuk akun sendiri). |
 
 ---
 
@@ -232,6 +233,8 @@ diaudit.
 | Disposisi | `admin` & `dekan` boleh melihat semua; role lain hanya disposisi yang dikirim/diterima |
 | Sumber Daya | File dengan `role` hanya dapat diunduh role tersebut; `role = null` untuk semua |
 | Profil | User hanya dapat mengubah profilnya sendiri; field yang dapat diubah dibatasi per role |
+| Alokasi Role | Hanya `administrator`; akun sendiri tidak boleh diturunkan role-nya (**403**) |
+| Surat Kaprodi | Kaprodi hanya boleh melihat/menyetujui/menolak surat prodi sendiri; lintas prodi **403** |
 
 ---
 

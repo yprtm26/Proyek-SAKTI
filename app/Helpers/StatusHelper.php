@@ -11,6 +11,7 @@ if (! function_exists('statusMahasiswa')) {
             'menunggu_kaprodi'     => 'Menunggu Kaprodi',
             'menunggu_dekan'       => 'Menunggu Dekan',
             'menunggu_admin_final' => 'Menunggu Finalisasi Admin',
+            'disetujui_kaprodi'    => 'Disetujui Kaprodi',
             'disetujui_final'      => 'Disetujui',
             'ditolak'              => 'Ditolak',
             default                => ucfirst(str_replace('_', ' ', (string) $status)),
@@ -29,6 +30,7 @@ if (! function_exists('statusDosen')) {
             'menunggu_kaprodi'     => 'Menunggu Persetujuan Kaprodi',
             'menunggu_dekan'       => 'Menunggu Persetujuan Dekan',
             'menunggu_admin_final' => 'Menunggu Finalisasi Admin',
+            'disetujui_kaprodi'    => 'Disetujui Kaprodi',
             'disetujui_final'      => 'Disetujui',
             'ditolak'              => 'Ditolak',
             default                => ucfirst(str_replace('_', ' ', (string) $status)),
@@ -63,6 +65,11 @@ if (! function_exists('statusBadgeMeta')) {
             'disetujui_final' => [
                 'class' => 'sakti-badge sakti-badge-disetujui',
                 'bg' => '#15803D',
+                'fg' => '#FFFFFF',
+            ],
+            'disetujui_kaprodi' => [
+                'class' => 'sakti-badge sakti-badge-disetujui',
+                'bg' => '#166534',
                 'fg' => '#FFFFFF',
             ],
             'ditolak' => [

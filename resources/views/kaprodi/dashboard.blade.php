@@ -199,8 +199,10 @@
                     {{ $surat->created_at->format('d-m-Y H:i') }}
                 </td>
                 <td class="px-4 py-3">
-                    <span class="px-2 py-1 rounded text-xs text-white bg-orange-500">
-                        {{ statusMahasiswa($surat->status) }}
+                    <span class="px-2 py-1 rounded text-xs text-white bg-orange-600">
+                        {{ $surat->user->role === 'dosen'
+                            ? statusDosen($surat->status)
+                            : statusMahasiswa($surat->status) }}
                     </span>
                 </td>
                 <td class="px-4 py-3">

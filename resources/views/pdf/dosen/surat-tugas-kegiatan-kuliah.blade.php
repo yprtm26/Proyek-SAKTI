@@ -111,10 +111,13 @@
         <td>:</td>
         <td>{{ $surat->data['waktu'] }}</td>
     </tr>
+    @php [$namaTempat, $kotaTempat] = lokasiSurat($surat); @endphp
     <tr>
         <td>Tempat</td>
         <td>:</td>
-        <td>{{ $surat->data['tempat'] }}</td>
+        <td>
+            {{ $namaTempat ?? '-' }}@if($kotaTempat)<br>{{ $kotaTempat }}@endif
+        </td>
     </tr>
 </table>
 

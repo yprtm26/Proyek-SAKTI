@@ -141,7 +141,8 @@ class JenisSuratDosenSeeder extends Seeder
                     'nama_lomba',
                     'tanggal_lomba',
                     'waktu_lomba',
-                    'tempat_lomba',
+                    'nama_tempat',
+                    'kota',
                 ],
 
                 // ALUR VALIDASI
@@ -172,7 +173,8 @@ class JenisSuratDosenSeeder extends Seeder
                     'keperluan',
                     'tanggal',
                     'waktu',
-                    'tempat',
+                    'nama_tempat',
+                    'kota',
                 ],
 
                 // ALUR VALIDASI
@@ -232,7 +234,8 @@ class JenisSuratDosenSeeder extends Seeder
                     'judul',
                     'prodi',
                     'tanggal',
-                    'tempat',
+                    'nama_tempat',
+                    'kota',
                 ],
 
                 // ALUR VALIDASI
@@ -298,7 +301,8 @@ class JenisSuratDosenSeeder extends Seeder
                     'sks',
                     'tanggal',
                     'waktu',
-                    'tempat',
+                    'nama_tempat',
+                    'kota',
                 ],
 
                 // ALUR VALIDASI
