@@ -1976,7 +1976,7 @@ Route::post('/notifikasi/read-all', function () {
 
         Route::post('/admin/surat/{id}/setujui', function ($id) {
 
-            $surat = SuratPengajuan::with('jenisSurat')->findOrFail($id);
+            $surat = SuratPengajuan::with(['user', 'jenisSurat'])->findOrFail($id);
 
             if (! in_array($surat->status, ['menunggu', 'diverifikasi_tu'], true)) {
                 return redirect('/admin/dashboard');
@@ -1990,9 +1990,17 @@ Route::post('/notifikasi/read-all', function () {
             // Ambil step setelah admin
             $nextStep = $alur[$indexAdmin + 1] ?? null;
 
+            $notifTitle = 'Surat Disetujui TU';
+            $notifMessage = 'Pengajuan "' . $surat->jenisSurat->nama . '" telah disetujui oleh TU.';
+
             if ($nextStep === 'kaprodi') {
-                $surat->update(['status' => 'menunggu_kaprodi']);
-                $msg = 'Surat dikirim ke Kaprodi';
+                $surat->update([
+                    'status' => 'menunggu_kaprodi',
+                    'diverifikasi_tu_at' => $surat->diverifikasi_tu_at ?? now(),
+                    'catatan_revisi' => null,
+                ]);
+                $msg = 'Surat disetujui TU & dikirim ke Kaprodi';
+                $notifMessage = 'Pengajuan "' . $surat->jenisSurat->nama . '" telah disetujui oleh TU dan menunggu persetujuan Kaprodi.';
                 // notif kaprodi
                 $kaprodis = \App\Models\User::where('role', 'kaprodi')
                     ->where('prodi', $surat->user->prodi)->get();
@@ -2008,120 +2016,134 @@ Route::post('/notifikasi/read-all', function () {
                 }
 
             } elseif ($nextStep === 'dekan') {
-                $surat->update(['status' => 'menunggu_dekan']);
-                $msg = 'Surat dikirim ke Dekan';
+                $surat->update([
+                    'status' => 'menunggu_dekan',
+                    'diverifikasi_tu_at' => $surat->diverifikasi_tu_at ?? now(),
+                    'catatan_revisi' => null,
+                ]);
+                $msg = 'Surat disetujui TU & dikirim ke Dekan';
+                $notifMessage = 'Pengajuan "' . $surat->jenisSurat->nama . '" telah disetujui oleh TU dan menunggu persetujuan Dekan.';
 
                 $dekans = \App\Models\User::where('role', 'dekan')->get();
 
-                    foreach (\App\Models\User::where('role','dekan')->get() as $d) {
-                        pushNotif($d->id,'Surat Menunggu Persetujuan',
-                            'Pengajuan "' . $surat->jenisSurat->nama . '" menunggu persetujuan Anda',
-                            '/dekan/surat/'.$surat->id);
-                    }
+                foreach ($dekans as $d) {
+                    pushNotif(
+                        $d->id,
+                        'Surat Menunggu Persetujuan',
+                        'Pengajuan "' . $surat->jenisSurat->nama . '" menunggu persetujuan Anda',
+                        '/dekan/surat/' . $surat->id
+                    );
+                }
+
+            } else {
+
+                // KHUSUS SURAT DOSEN → JANGAN FINAL DULU
+                if ($surat->user->role === 'dosen') {
+
+                    $surat->update([
+                        'status' => 'menunggu_admin_final',
+                        'diverifikasi_tu_at' => $surat->diverifikasi_tu_at ?? now(),
+                        'catatan_revisi' => null,
+                    ]);
+
+                    $msg = 'Surat disetujui TU & menunggu finalisasi Admin';
+                    $notifMessage = 'Pengajuan "' . $surat->jenisSurat->nama . '" telah disetujui oleh TU dan menunggu finalisasi Admin TU.';
 
                 } else {
 
-                    // KHUSUS SURAT DOSEN → JANGAN FINAL DULU
-                    if ($surat->user->role === 'dosen') {
+                    // MAHASISWA → BOLEH FINAL LANGSUNG
+                    $surat->status = 'disetujui_final';
+                    $surat->diverifikasi_tu_at = $surat->diverifikasi_tu_at ?? now();
+                    $surat->catatan_revisi = null;
+                    $surat->tanggal_disetujui_final = now();
+                    $surat->qr_token = $surat->qr_token ?? Str::uuid();
+                    $surat->penandatangan = 'Admin Fakultas';
+                    $surat->save();
 
-                        $surat->update([
-                            'status' => 'menunggu_admin_final'
-                        ]);
+                    $surat->refresh();
+                    $surat->load(['user','jenisSurat']);
 
-                        $msg = 'Surat menunggu finalisasi Admin';
-
-                    } else {
-
-                        // MAHASISWA → BOLEH FINAL LANGSUNG
-                        $surat->status = 'disetujui_final';
-                        $surat->tanggal_disetujui_final = now();
-                        $surat->qr_token = $surat->qr_token ?? Str::uuid();
-                        $surat->penandatangan = 'Admin Fakultas';
+                    if (!$surat->nomor_surat) {
+                        $surat->nomor_surat = generateNomorSurat($surat);
                         $surat->save();
-
-                        $surat->refresh();
-                        $surat->load(['user','jenisSurat']);
-
-                        if (!$surat->nomor_surat) {
-                            $surat->nomor_surat = generateNomorSurat($surat);
-                            $surat->save();
-                        }
-
-                        $msg = 'Surat disetujui final';
                     }
+
+                    $msg = 'Surat disetujui final';
+                    $notifTitle = 'Surat Disetujui';
                 }
+            }
 
-                // Permohonan ke Persetujuan
-                if ($surat->jenisSurat->slug === 'surat-permohonan-aktif-akademik') {
+            // Permohonan ke Persetujuan
+            if ($surat->jenisSurat->slug === 'surat-permohonan-aktif-akademik') {
 
-                    // set permohonan final
-                        $surat->update([
-                        'status' => 'disetujui_final',
-                        'tanggal_disetujui_final' => now(),
-                        'qr_token' => $surat->qr_token ?? Str::uuid(),
-                    ]);
+                // set permohonan final
+                $surat->update([
+                    'status' => 'disetujui_final',
+                    'diverifikasi_tu_at' => $surat->diverifikasi_tu_at ?? now(),
+                    'catatan_revisi' => null,
+                    'tanggal_disetujui_final' => now(),
+                    'qr_token' => $surat->qr_token ?? Str::uuid(),
+                ]);
 
-                    // AUTO BUAT SURAT PERSETUJUAN
-                    $jenisPersetujuan = JenisSurat::where(
-                        'slug',
-                        'surat-persetujuan-aktif-akademik'
-                    )->firstOrFail();
+                // AUTO BUAT SURAT PERSETUJUAN
+                $jenisPersetujuan = JenisSurat::where(
+                    'slug',
+                    'surat-persetujuan-aktif-akademik'
+                )->firstOrFail();
 
-                    $suratPersetujuan = SuratPengajuan::create([
-                        'user_id' => $surat->user_id,
-                        'jenis_surat_id' => $jenisPersetujuan->id,
-                        'parent_id' => $surat->id,
-                        'data' => [
-                            'tanggal_permohonan_disetujui' => $surat->tanggal_disetujui_final,
-                            'batas_pembayaran' => $surat->data['batas_pembayaran'],
-                            'nominal_pembayaran' => $surat->data['nominal_pembayaran'],
-                        ],
-                        'status' => 'menunggu_kaprodi',
-                    ]);
+                $suratPersetujuan = SuratPengajuan::create([
+                    'user_id' => $surat->user_id,
+                    'jenis_surat_id' => $jenisPersetujuan->id,
+                    'parent_id' => $surat->id,
+                    'data' => [
+                        'tanggal_permohonan_disetujui' => $surat->tanggal_disetujui_final,
+                        'batas_pembayaran' => $surat->data['batas_pembayaran'],
+                        'nominal_pembayaran' => $surat->data['nominal_pembayaran'],
+                    ],
+                    'status' => 'menunggu_kaprodi',
+                ]);
 
-                    // NOTIFIKASI KAPRODI
-                    $kaprodis = \App\Models\User::where('role', 'kaprodi')
-                        ->where('prodi', $surat->user->prodi)
-                        ->get();
+                // NOTIFIKASI KAPRODI
+                $kaprodis = \App\Models\User::where('role', 'kaprodi')
+                    ->where('prodi', $surat->user->prodi)
+                    ->get();
 
-                    foreach ($kaprodis as $k) {
-                        pushNotif(
-                            $k->id,
-                            'Surat Persetujuan Aktif Akademik',
-                            'Surat Persetujuan Aktif Akademik menunggu persetujuan Anda',
-                            '/kaprodi/surat/' . $suratPersetujuan->id
-                        );
-                    }
-
-                    // NOTIFIKASI KE MAHASISWA
+                foreach ($kaprodis as $k) {
                     pushNotif(
-                        $surat->user_id,
-                        'Surat Persetujuan Aktif Dibuat',
-                        'Surat Persetujuan Aktif Akademik telah dibuat dan menunggu persetujuan Kaprodi',
-                        '/mahasiswa/surat/' . $suratPersetujuan->id
+                        $k->id,
+                        'Surat Persetujuan Aktif Akademik',
+                        'Surat Persetujuan Aktif Akademik menunggu persetujuan Anda',
+                        '/kaprodi/surat/' . $suratPersetujuan->id
                     );
-
-                    return redirect('/admin/dashboard')
-                        ->with('success', 'Permohonan disetujui & surat persetujuan dibuat');
                 }
 
-            // === NOTIF KE MAHASISWA (DISETUJUI) ===
+                // NOTIFIKASI KE MAHASISWA
+                pushNotif(
+                    $surat->user_id,
+                    'Surat Persetujuan Aktif Dibuat',
+                    'Surat Persetujuan Aktif Akademik telah dibuat dan menunggu persetujuan Kaprodi',
+                    '/mahasiswa/surat/' . $suratPersetujuan->id
+                );
+
+                return redirect('/admin/dashboard')
+                    ->with('success', 'Permohonan disetujui & surat persetujuan dibuat');
+            }
+
+            // === NOTIF KE PENGUSUL (DISETUJUI TU) ===
             $route = $surat->user->role === 'dosen'
                 ? '/dosen/surat/' . $surat->id
                 : '/mahasiswa/surat/' . $surat->id;
 
-            $target = $surat->user->role === 'dosen'
-                ? 'Dosen'
-                : 'Mahasiswa';
-
             pushNotif(
                 $surat->user_id,
-                'Surat Disetujui',
-                'Pengajuan "' . $surat->jenisSurat->nama . '" telah disetujui Admin',
+                $notifTitle,
+                $notifMessage,
                 $route
             );
 
-            return redirect('/admin/dashboard')->with('success', $msg);
+            $dashboardRedirect = $surat->user->role === 'dosen' ? '/admin/dashboard-dosen' : '/admin/dashboard';
+
+            return redirect($dashboardRedirect)->with('success', $msg);
         });
 
         /*

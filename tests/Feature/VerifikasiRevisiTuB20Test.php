@@ -143,17 +143,71 @@ class VerifikasiRevisiTuB20Test extends TestCase
             ->assertForbidden();
     }
 
-    public function test_dasbor_tu_menampilkan_tombol_verifikasi_dan_modal_revisi(): void
+    public function test_dasbor_tu_menampilkan_tombol_detail_dan_halaman_detail_menampilkan_verifikasi_serta_modal_revisi(): void
     {
         $admin = $this->makeUser('admin');
         $mahasiswa = $this->makeUser('mahasiswa');
-        $this->makeSurat($mahasiswa, 'menunggu');
+        $surat = $this->makeSurat($mahasiswa, 'menunggu');
 
-        $response = $this->actingAs($admin)->get('/admin/dashboard');
+        $dashboard = $this->actingAs($admin)->get('/admin/dashboard');
 
-        $response->assertOk();
-        $response->assertSee('Setujui Verifikasi');
-        $response->assertSee('Kembalikan Revisi');
-        $response->assertSee('id="modalRevisiTu"', false);
+        $dashboard->assertOk();
+        $dashboard->assertSee('Detail');
+        $dashboard->assertDontSee('Setujui Verifikasi');
+        $dashboard->assertDontSee('Kembalikan Revisi');
+
+        $detail = $this->actingAs($admin)->get("/admin/surat/{$surat->id}");
+
+        $detail->assertOk();
+        $detail->assertDontSee('Setujui Verifikasi');
+        $detail->assertSee('Setujui &amp; Teruskan', false);
+        $detail->assertSee('Kembalikan Revisi');
+        $detail->assertSee('Kembali');
+        $detail->assertSee('id="modalRevisiTu"', false);
+    }
+
+    public function test_admin_tu_setujui_dan_teruskan_langsung_ke_kaprodi_dan_kirim_notif_ke_mahasiswa(): void
+    {
+        $admin = $this->makeUser('admin');
+        $mahasiswa = $this->makeUser('mahasiswa');
+        $kaprodi = $this->makeUser('kaprodi');
+
+        $template = JenisSurat::create([
+            'nama' => 'Surat Pengantar Uji Langsung',
+            'slug' => 'surat-pengantar-uji-langsung',
+            'target_user' => 'mahasiswa',
+            'fields' => ['keperluan'],
+            'alur' => ['admin', 'kaprodi'],
+            'aktif' => true,
+        ]);
+
+        $surat = SuratPengajuan::create([
+            'user_id' => $mahasiswa->id,
+            'jenis_surat_id' => $template->id,
+            'data' => ['keperluan' => 'Keperluan uji'],
+            'status' => 'menunggu',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->post("/admin/surat/{$surat->id}/setujui");
+
+        $response->assertRedirect('/admin/dashboard');
+
+        $surat->refresh();
+        $this->assertSame('menunggu_kaprodi', $surat->status);
+        $this->assertNotNull($surat->diverifikasi_tu_at);
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $mahasiswa->id,
+            'title' => 'Surat Disetujui TU',
+            'message' => 'Pengajuan "Surat Pengantar Uji Langsung" telah disetujui oleh TU dan menunggu persetujuan Kaprodi.',
+            'url' => '/mahasiswa/surat/' . $surat->id,
+        ]);
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $kaprodi->id,
+            'title' => 'Surat Menunggu Persetujuan',
+            'url' => '/kaprodi/surat/' . $surat->id,
+        ]);
     }
 }

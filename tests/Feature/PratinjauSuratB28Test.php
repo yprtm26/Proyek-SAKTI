@@ -87,8 +87,8 @@ class PratinjauSuratB28Test extends TestCase
         $this->actingAs($admin)
             ->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Pratinjau')
-            ->assertSee('id="modalPratinjauSurat"', false);
+            ->assertSee('Detail')
+            ->assertDontSee('data-preview-trigger', false);
 
         $surat = SuratPengajuan::firstOrFail();
         $this->actingAs($mahasiswa)

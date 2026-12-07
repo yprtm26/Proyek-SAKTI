@@ -81,37 +81,10 @@
                             </span>
                         </td>
                         <td class="px-4 py-3">
-                            <div class="flex flex-wrap items-center gap-2">
-                                @if($surat->status === 'menunggu')
-                                    <form method="POST" action="/admin/surat/{{ $surat->id }}/verifikasi" class="inline">
-                                        @csrf
-                                        <button type="submit"
-                                                class="sakti-touch-target px-3 py-2 rounded-lg bg-green-700 hover:bg-green-800 text-white text-xs font-semibold">
-                                            Setujui Verifikasi
-                                        </button>
-                                    </form>
-                                    <button type="button"
-                                            data-revisi-trigger
-                                            data-revisi-url="/admin/surat/{{ $surat->id }}/revisi"
-                                            data-surat-name="{{ $surat->jenisSurat->nama }} - {{ $namaPengusul }}"
-                                            class="sakti-touch-target px-3 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold">
-                                        Kembalikan Revisi
-                                    </button>
-                                @endif
-
-                                <button type="button"
-                                        data-preview-trigger
-                                        data-preview-url="/surat/{{ $surat->id }}/pratinjau"
-                                        data-surat-name="{{ $surat->jenisSurat->nama }}"
-                                        class="sakti-touch-target px-3 py-2 rounded-lg border border-gray-400 bg-white text-gray-900 hover:bg-gray-100 text-xs font-semibold">
-                                    Pratinjau
-                                </button>
-
-                                <a href="/admin/surat/{{ $surat->id }}"
-                                   class="sakti-touch-target px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">
-                                    Detail
-                                </a>
-                            </div>
+                            <a href="/admin/surat/{{ $surat->id }}"
+                               class="sakti-touch-target inline-flex items-center px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">
+                                Detail
+                            </a>
                         </td>
                     </tr>
                 @endforeach
@@ -157,33 +130,8 @@
                 </p>
 
                 <div class="flex flex-wrap gap-2 pt-2 border-t border-gray-200">
-                    @if($surat->status === 'menunggu')
-                        <form method="POST" action="/admin/surat/{{ $surat->id }}/verifikasi" class="flex-1">
-                            @csrf
-                            <button type="submit"
-                                    class="sakti-touch-target w-full px-3 py-2 rounded-lg bg-green-700 hover:bg-green-800 text-white text-sm font-semibold">
-                                Setujui Verifikasi
-                            </button>
-                        </form>
-                        <button type="button"
-                                data-revisi-trigger
-                                data-revisi-url="/admin/surat/{{ $surat->id }}/revisi"
-                                data-surat-name="{{ $surat->jenisSurat->nama }} - {{ $namaPengusul }}"
-                                class="sakti-touch-target flex-1 px-3 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold">
-                            Kembalikan Revisi
-                        </button>
-                    @endif
-
-                    <button type="button"
-                            data-preview-trigger
-                            data-preview-url="/surat/{{ $surat->id }}/pratinjau"
-                            data-surat-name="{{ $surat->jenisSurat->nama }}"
-                            class="sakti-touch-target flex-1 px-3 py-2 rounded-lg border border-gray-400 bg-white text-gray-900 hover:bg-gray-100 text-sm font-semibold">
-                        Pratinjau
-                    </button>
-
                     <a href="/admin/surat/{{ $surat->id }}"
-                       class="sakti-touch-target flex-1 px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold">
+                       class="sakti-touch-target flex-1 px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold text-center">
                         Detail
                     </a>
                 </div>
@@ -191,6 +139,3 @@
         @endforeach
     </div>
 @endif
-
-<x-modal-revisi-tu />
-<x-modal-pratinjau-surat />

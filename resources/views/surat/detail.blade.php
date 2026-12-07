@@ -4,6 +4,18 @@
 
 @php
     $user = auth()->user();
+    $fallbackKembaliUrl = match ($user->role) {
+        'admin' => $surat->user->role === 'dosen' ? '/admin/dashboard-dosen' : '/admin/dashboard',
+        'kaprodi' => '/kaprodi/dashboard',
+        'dekan' => '/dekan/dashboard',
+        'dosen' => '/dosen/dashboard',
+        'mahasiswa' => '/mahasiswa/dashboard',
+        default => '/',
+    };
+    $previousUrl = url()->previous();
+    $kembaliUrl = ($previousUrl && $previousUrl !== url()->current())
+        ? $previousUrl
+        : url($fallbackKembaliUrl);
 @endphp
 
 {{-- ================= HEADER ================= --}}
@@ -18,7 +30,7 @@
     </div>
 
     {{-- PENTING: tombol kembali SELALU ADA (read-only / aksi) --}}
-    <a href="{{ url()->previous() }}"
+    <a href="{{ $kembaliUrl }}"
        class="bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded text-sm">
         Kembali
     </a>
@@ -225,79 +237,94 @@
     </div>
 @endif
 
-{{-- PENTING: hanya role + status yang VALID --}}
-@if(
-    ($user->role === 'admin'   && in_array($surat->status, ['menunggu', 'diverifikasi_tu'], true)) ||
-    ($user->role === 'kaprodi' && (
-        $surat->status === 'menunggu_kaprodi' ||
-        ($surat->status === 'diverifikasi_tu' && $surat->user->role === 'dosen')
-    )) ||
-    ($user->role === 'dekan'   && $surat->status === 'menunggu_dekan')
-)
-<div class="flex flex-wrap justify-end gap-3">
-    @if($user->role === 'admin' && $surat->status === 'menunggu')
-        <form method="POST" action="/admin/surat/{{ $surat->id }}/verifikasi" class="inline">
-            @csrf
-            <button type="submit"
-                    class="sakti-touch-target bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
-                Setujui Verifikasi
+<div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+    <a href="{{ $kembaliUrl }}"
+       class="sakti-touch-target inline-flex items-center bg-gray-200 hover:bg-gray-300 text-gray-900 px-4 py-2 rounded-lg text-sm font-semibold">
+        Kembali
+    </a>
+
+    <div class="flex flex-wrap items-center justify-end gap-3">
+        {{-- PENTING: hanya role + status yang VALID --}}
+        @if(
+            ($user->role === 'admin'   && in_array($surat->status, ['menunggu', 'diverifikasi_tu'], true)) ||
+            ($user->role === 'kaprodi' && (
+                $surat->status === 'menunggu_kaprodi' ||
+                ($surat->status === 'diverifikasi_tu' && $surat->user->role === 'dosen')
+            )) ||
+            ($user->role === 'dekan'   && $surat->status === 'menunggu_dekan')
+        )
+            @if($user->role === 'admin' && in_array($surat->status, ['menunggu', 'diverifikasi_tu'], true))
+                <button type="button"
+                        data-revisi-trigger
+                        data-revisi-url="/admin/surat/{{ $surat->id }}/revisi"
+                        data-surat-name="{{ $surat->jenisSurat->nama }} - {{ $surat->user->name }}"
+                        class="sakti-touch-target bg-amber-700 hover:bg-amber-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+                    Kembalikan Revisi
+                </button>
+            @endif
+
+            <button type="button" onclick="openRejectModal()"
+                class="sakti-touch-target bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+                Tolak
             </button>
-        </form>
-    @endif
 
-    @if($user->role === 'admin' && in_array($surat->status, ['menunggu', 'diverifikasi_tu'], true))
-        <button type="button"
-                data-revisi-trigger
-                data-revisi-url="/admin/surat/{{ $surat->id }}/revisi"
-                data-surat-name="{{ $surat->jenisSurat->nama }} - {{ $surat->user->name }}"
-                class="sakti-touch-target bg-amber-700 hover:bg-amber-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
-            Kembalikan Revisi
-        </button>
-    @endif
+            @php
+                $labelApprove = 'Setujui & Teruskan';
+                if ($user->role === 'dekan') {
+                    $labelApprove = 'Setujui Akhir';
+                } elseif ($user->role === 'admin' && $surat->status === 'diverifikasi_tu') {
+                    $alurSurat = is_array($surat->jenisSurat?->alur) ? $surat->jenisSurat->alur : [];
+                    $idxAdmin = array_search('admin', $alurSurat, true);
+                    $nextStep = $idxAdmin !== false ? ($alurSurat[$idxAdmin + 1] ?? null) : null;
+                    $labelApprove = match ($nextStep) {
+                        'kaprodi' => 'Teruskan ke Kaprodi',
+                        'dekan' => 'Teruskan ke Dekan',
+                        default => $surat->user?->role === 'dosen' ? 'Lanjut ke Finalisasi' : 'Setujui & Selesaikan',
+                    };
+                }
+            @endphp
+            <button type="button" onclick="openApproveModal()"
+                class="sakti-touch-target bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+                {{ $labelApprove }}
+            </button>
+        @endif
 
-    <button type="button" onclick="openRejectModal()"
-        class="sakti-touch-target bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
-        Tolak
-    </button>
+        {{-- ================= FINALISASI ADMIN (DOSEN) ================= --}}
+        @if(
+            $user->role === 'admin' &&
+            in_array($surat->status, ['menunggu_admin_final', 'disetujui_kaprodi'], true) &&
+            $surat->user->role === 'dosen'
+        )
+            <button type="button" onclick="openFinalisasiModal()"
+                class="sakti-touch-target bg-indigo-700 hover:bg-indigo-800 text-white px-4 py-2 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-700">
+                Finalisasi Surat
+            </button>
+        @endif
 
-    {{-- Admin TU hanya melihat tombol Teruskan setelah surat lolos verifikasi TU (diverifikasi_tu) --}}
-    @if(! ($user->role === 'admin' && $surat->status === 'menunggu'))
-        @php
-            $labelApprove = 'Setujui & Teruskan';
-            if ($user->role === 'dekan') {
-                $labelApprove = 'Setujui Akhir';
-            } elseif ($user->role === 'admin' && $surat->status === 'diverifikasi_tu') {
-                $alurSurat = is_array($surat->jenisSurat?->alur) ? $surat->jenisSurat->alur : [];
-                $idxAdmin = array_search('admin', $alurSurat, true);
-                $nextStep = $idxAdmin !== false ? ($alurSurat[$idxAdmin + 1] ?? null) : null;
-                $labelApprove = match ($nextStep) {
-                    'kaprodi' => 'Teruskan ke Kaprodi',
-                    'dekan' => 'Teruskan ke Dekan',
-                    default => $surat->user?->role === 'dosen' ? 'Lanjut ke Finalisasi' : 'Setujui & Selesaikan',
-                };
-            }
-        @endphp
-        <button type="button" onclick="openApproveModal()"
-            class="sakti-touch-target bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
-            {{ $labelApprove }}
-        </button>
-    @endif
+        {{-- ================= DOWNLOAD & GENERATE PDF (ADMIN) ================= --}}
+        @if($surat->status === 'disetujui_final' && $user->role === 'admin')
+            @if($surat->user->role === 'mahasiswa')
+                <a href="/mahasiswa/surat/{{ $surat->id }}/pdf"
+                   class="sakti-touch-target inline-flex items-center justify-center bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+                    Download PDF
+                </a>
+            @elseif($surat->user->role === 'dosen')
+                <a href="/dosen/surat/{{ $surat->id }}/pdf"
+                   class="sakti-touch-target inline-flex items-center justify-center bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+                    Download PDF
+                </a>
+            @endif
+
+            <form method="POST" action="/admin/surat/{{ $surat->id }}/generate-pdf" class="inline">
+                @csrf
+                <button type="submit"
+                        class="sakti-touch-target bg-indigo-700 hover:bg-indigo-800 text-white px-4 py-2 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-700">
+                    Terbitkan Ulang PDF Final
+                </button>
+            </form>
+        @endif
+    </div>
 </div>
-@endif
-
-{{-- ================= FINALISASI ADMIN (DOSEN) ================= --}}
-@if(
-    $user->role === 'admin' &&
-    in_array($surat->status, ['menunggu_admin_final', 'disetujui_kaprodi'], true) &&
-    $surat->user->role === 'dosen'
-)
-<div class="flex flex-wrap justify-end gap-3 mt-4">
-    <button type="button" onclick="openFinalisasiModal()"
-        class="sakti-touch-target bg-indigo-700 hover:bg-indigo-800 text-white px-4 py-2 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-700">
-        Finalisasi Surat
-    </button>
-</div>
-@endif
 
 {{-- ================= B-24 A: RIWAYAT VALIDASI NOMOR SURAT (ADMIN TU) ================= --}}
 @if($user->role === 'admin' && $surat->relationLoaded('nomorSuratLogs') && $surat->nomorSuratLogs->isNotEmpty())
@@ -338,31 +365,6 @@
         </table>
     </div>
 </section>
-@endif
-
-{{-- ================= DOWNLOAD & GENERATE PDF (ADMIN) ================= --}}
-@if($surat->status === 'disetujui_final' && $user->role === 'admin')
-<div class="flex flex-wrap items-center gap-3 mt-4">
-    @if($surat->user->role === 'mahasiswa')
-        <a href="/mahasiswa/surat/{{ $surat->id }}/pdf"
-           class="sakti-touch-target inline-flex items-center justify-center bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
-            Download PDF
-        </a>
-    @elseif($surat->user->role === 'dosen')
-        <a href="/dosen/surat/{{ $surat->id }}/pdf"
-           class="sakti-touch-target inline-flex items-center justify-center bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">
-            Download PDF
-        </a>
-    @endif
-
-    <form method="POST" action="/admin/surat/{{ $surat->id }}/generate-pdf" class="inline">
-        @csrf
-        <button type="submit"
-                class="sakti-touch-target bg-indigo-700 hover:bg-indigo-800 text-white px-4 py-2 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-700">
-            Terbitkan Ulang PDF Final
-        </button>
-    </form>
-</div>
 @endif
 
 {{-- ================= DOWNLOAD PDF Admin, Dekan, Kaprodi =================
