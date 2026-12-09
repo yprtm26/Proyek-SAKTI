@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <title>Detail Pengajuan Surat</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
         body {
             background:#f0f0f0;
-            font-family: "Poppins", sans-serif;
+            font-family: "Plus Jakarta Sans", sans-serif;
         }
 
         .container {

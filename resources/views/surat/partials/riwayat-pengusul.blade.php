@@ -11,7 +11,7 @@
     ];
 @endphp
 
-<div class="max-w-7xl mx-auto">
+<div class="max-w-7xl mx-auto" data-status-realtime data-role="{{ $role }}">
     <div class="mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-1">
@@ -20,13 +20,14 @@
             <p class="text-sm text-gray-700">
                 Daftar seluruh pengajuan surat milik akun Anda lengkap dengan nomor surat, tanggal pengajuan, dan status terkini.
             </p>
+            {{-- B-25: indikator sinkronisasi status tanpa refresh manual --}}
+            <span class="sakti-sync-status" data-sync-status role="status" aria-live="polite" data-sync-state="idle">
+                Pembaruan status otomatis aktif.
+            </span>
         </div>
 
         <div class="flex flex-wrap gap-2">
-            <a href="{{ $dashboardUrl }}"
-               class="sakti-touch-target px-4 py-2 rounded-lg border border-gray-400 bg-white text-gray-900 hover:bg-gray-100 text-sm font-semibold">
-                Kembali ke Dashboard
-            </a>
+            <x-tombol-kembali-dashboard :href="$dashboardUrl" />
         </div>
     </div>
 
@@ -101,7 +102,10 @@
                             $labelStatus = $role === 'dosen' ? statusDosen($surat->status) : statusMahasiswa($surat->status);
                             $namaSurat = $surat->jenisSurat?->nama ?? 'Pengajuan Surat';
                         @endphp
-                        <tr class="hover:bg-gray-50 align-top">
+                        <tr class="hover:bg-gray-50 align-top"
+                            data-surat-id="{{ $surat->id }}"
+                            data-status="{{ $surat->status }}"
+                            data-updated-at="{{ optional($surat->updated_at)->toIso8601String() ?? '' }}">
                             <td class="px-4 py-3 text-gray-800">{{ $i + 1 }}</td>
                             <td class="px-4 py-3 font-medium text-gray-900">
                                 {{ $surat->nomor_surat ?? 'Belum diterbitkan' }}
@@ -109,11 +113,11 @@
                             <td class="px-4 py-3 text-gray-900">
                                 <div class="font-semibold">{{ $namaSurat }}</div>
                                 @if($surat->status === 'perlu_revisi' && $surat->catatan_revisi)
-                                    <p class="mt-1 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded px-2 py-1">
+                                    <p class="mt-1 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded px-2 py-1" data-note="revisi">
                                         Catatan Revisi: {{ $surat->catatan_revisi }}
                                     </p>
                                 @elseif($surat->status === 'ditolak' && $surat->alasan_tolak)
-                                    <p class="mt-1 text-xs font-medium text-red-900 bg-red-50 border border-red-300 rounded px-2 py-1">
+                                    <p class="mt-1 text-xs font-medium text-red-900 bg-red-50 border border-red-300 rounded px-2 py-1" data-note="tolak">
                                         Alasan Penolakan: {{ $surat->alasan_tolak }}
                                     </p>
                                 @endif
@@ -123,9 +127,15 @@
                             </td>
                             <td class="px-4 py-3">
                                 <span class="{{ $badge['class'] }}"
-                                      style="background-color: {{ $badge['bg'] }}; color: {{ $badge['fg'] }};">
+                                      style="background-color: {{ $badge['bg'] }}; color: {{ $badge['fg'] }};"
+                                      data-status-badge>
                                     {{ $labelStatus }}
                                 </span>
+                                <x-status-timeline
+                                    :status="$surat->status"
+                                    :alur="$surat->jenisSurat?->alur ?? []"
+                                    :label="$labelStatus"
+                                />
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -178,7 +188,10 @@
                     $labelStatus = $role === 'dosen' ? statusDosen($surat->status) : statusMahasiswa($surat->status);
                     $namaSurat = $surat->jenisSurat?->nama ?? 'Pengajuan Surat';
                 @endphp
-                <article class="bg-white border border-gray-300 rounded-xl p-4 shadow-sm space-y-3">
+                <article class="bg-white border border-gray-300 rounded-xl p-4 shadow-sm space-y-3"
+                         data-surat-id="{{ $surat->id }}"
+                         data-status="{{ $surat->status }}"
+                         data-updated-at="{{ optional($surat->updated_at)->toIso8601String() ?? '' }}">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <p class="text-xs font-semibold text-gray-700">
@@ -189,7 +202,8 @@
                             </h3>
                         </div>
                         <span class="{{ $badge['class'] }} shrink-0"
-                              style="background-color: {{ $badge['bg'] }}; color: {{ $badge['fg'] }};">
+                              style="background-color: {{ $badge['bg'] }}; color: {{ $badge['fg'] }};"
+                              data-status-badge>
                             {{ $labelStatus }}
                         </span>
                     </div>
@@ -198,12 +212,19 @@
                         Tanggal: <strong class="text-gray-900">{{ $surat->created_at?->format('d/m/Y H:i') ?? '-' }}</strong>
                     </p>
 
+                    <x-status-timeline
+                        :status="$surat->status"
+                        :alur="$surat->jenisSurat?->alur ?? []"
+                        :label="$labelStatus"
+                        :ringkas="true"
+                    />
+
                     @if($surat->status === 'perlu_revisi' && $surat->catatan_revisi)
-                        <p class="text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded px-3 py-2">
+                        <p class="text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300 rounded px-3 py-2" data-note="revisi">
                             Catatan Revisi: {{ $surat->catatan_revisi }}
                         </p>
                     @elseif($surat->status === 'ditolak' && $surat->alasan_tolak)
-                        <p class="text-xs font-medium text-red-900 bg-red-50 border border-red-300 rounded px-3 py-2">
+                        <p class="text-xs font-medium text-red-900 bg-red-50 border border-red-300 rounded px-3 py-2" data-note="tolak">
                             Alasan Penolakan: {{ $surat->alasan_tolak }}
                         </p>
                     @endif

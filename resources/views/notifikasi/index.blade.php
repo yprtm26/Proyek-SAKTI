@@ -5,10 +5,7 @@
 <div class="bg-white rounded-lg shadow p-6">
 
     <div class="flex justify-between items-center mb-6">
-        <a href="{{ auth()->user()->dashboardUrl() }}"
-       class="text-sm text-gray-600 hover:text-gray-900 flex items-center gap-1">
-        ← Kembali ke Dashboard
-    </a>
+        <x-tombol-kembali-dashboard :href="auth()->user()->dashboardUrl()" />
         <h2 class="text-xl font-semibold text-gray-800">
             Semua Notifikasi
         </h2>

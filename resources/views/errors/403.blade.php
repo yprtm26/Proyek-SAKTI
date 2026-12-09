@@ -20,9 +20,7 @@
             Anda tidak memiliki izin atau hak akses untuk membuka halaman atau dokumen persuratan ini. Kejadian akses ini telah dicatat ke dalam log audit keamanan.
         </p>
 
-        <a href="{{ url('/') }}" class="inline-flex justify-center items-center px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-medium rounded-lg text-sm transition">
-            Kembali ke Dashboard
-        </a>
+        <x-tombol-kembali-dashboard :href="url('/')" />
     </div>
 </body>
 </html>

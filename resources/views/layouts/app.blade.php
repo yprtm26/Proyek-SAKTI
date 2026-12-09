@@ -4,9 +4,15 @@
     <meta charset="UTF-8">
     <title>{{ $title ?? 'Sistem Pengajuan Surat' }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
     {{-- TAILWIND --}}
     <script src="https://cdn.tailwindcss.com"></script>
+
+    {{-- Font utama antarmuka: Plus Jakarta Sans --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
     {{-- B-09: date picker aksesibel --}}
     <link rel="stylesheet" href="{{ asset('css/datepicker.css') }}">
@@ -312,5 +318,8 @@
 
 {{-- B-14, B-20, B-28: modal konfirmasi, revisi TU, dan pratinjau surat --}}
 <script type="module" src="{{ asset('js/sakti-modal.js') }}"></script>
+
+{{-- B-25: pembaruan indikator status tanpa refresh manual --}}
+<script type="module" src="{{ asset('js/status-realtime.js') }}"></script>
 </body>
 </html>

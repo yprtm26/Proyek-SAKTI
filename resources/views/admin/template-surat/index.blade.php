@@ -74,10 +74,7 @@
     </div>
 
     <div class="mt-4">
-        <a href="{{ url('/admin/dashboard') }}"
-           class="text-sm text-gray-600 hover:text-gray-800">
-            &larr; Kembali ke Dashboard
-        </a>
+        <x-tombol-kembali-dashboard :href="url('/admin/dashboard')" />
     </div>
 
 </main>

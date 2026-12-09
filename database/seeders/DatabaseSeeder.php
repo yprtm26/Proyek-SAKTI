@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             ProdiSeeder::class,
             SemesterSeeder::class,
             JenisSuratSeeder::class,
+            JenisSuratDosenSeeder::class,
         ]);
     }
 }

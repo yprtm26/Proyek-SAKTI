@@ -38,9 +38,39 @@ if (! function_exists('statusDosen')) {
     }
 }
 
+if (! function_exists('statusTahap')) {
+    /**
+     * B-25: Pemetaan status pengajuan ke tahap timeline.
+     *
+     * Tahap timeline: TU -> Kaprodi -> SekFak -> Dekan -> Selesai.
+     * Status 'draf', 'perlu_revisi', dan 'ditolak' tidak termasuk tahap
+     * tersebut dan ditandai terpisah oleh komponen timeline.
+     */
+    function statusTahap(string $status): string
+    {
+        return match ($status) {
+            'draf'                 => 'draf',
+            'menunggu',
+            'diverifikasi_tu'      => 'tu',
+            'perlu_revisi'         => 'revisi',
+            'menunggu_kaprodi',
+            'disetujui_kaprodi'    => 'kaprodi',
+            'menunggu_dekan'       => 'dekan',
+            'menunggu_admin_final',
+            'disetujui_final'      => 'selesai',
+            'ditolak'              => 'ditolak',
+            default                => 'tu',
+        };
+    }
+}
+
 if (! function_exists('statusBadgeMeta')) {
     /**
-     * B-27: Metadata badge status pengajuan dengan rasio kontras teks >= 4.5:1 (WCAG AA).
+     * B-27: Metadata badge status pengajuan dengan gaya soft (latar muda).
+     *
+     * Menunggu/diproses memakai amber atau biru muda, disetujui hijau muda,
+     * revisi dan ditolak merah muda. Semua pasangan teks/latar memenuhi
+     * rasio kontras >= 4.5:1 (WCAG AA).
      *
      * @return array{class: string, bg: string, fg: string}
      */
@@ -49,38 +79,38 @@ if (! function_exists('statusBadgeMeta')) {
         return match ($status) {
             'draf' => [
                 'class' => 'sakti-badge sakti-badge-draf',
-                'bg' => '#374151',
-                'fg' => '#FFFFFF',
+                'bg' => '#F1F5F9',
+                'fg' => '#334155',
             ],
             'diverifikasi_tu' => [
                 'class' => 'sakti-badge sakti-badge-diverifikasi',
-                'bg' => '#1D4ED8',
-                'fg' => '#FFFFFF',
+                'bg' => '#DBEAFE',
+                'fg' => '#1E40AF',
             ],
             'perlu_revisi' => [
                 'class' => 'sakti-badge sakti-badge-revisi',
-                'bg' => '#B45309',
-                'fg' => '#FFFFFF',
+                'bg' => '#FEE2E2',
+                'fg' => '#991B1B',
             ],
             'disetujui_final' => [
                 'class' => 'sakti-badge sakti-badge-disetujui',
-                'bg' => '#15803D',
-                'fg' => '#FFFFFF',
+                'bg' => '#DCFCE7',
+                'fg' => '#166534',
             ],
             'disetujui_kaprodi' => [
                 'class' => 'sakti-badge sakti-badge-disetujui',
-                'bg' => '#166534',
-                'fg' => '#FFFFFF',
+                'bg' => '#DCFCE7',
+                'fg' => '#166534',
             ],
             'ditolak' => [
                 'class' => 'sakti-badge sakti-badge-ditolak',
-                'bg' => '#B91C1C',
-                'fg' => '#FFFFFF',
+                'bg' => '#FEE2E2',
+                'fg' => '#991B1B',
             ],
             default => [
                 'class' => 'sakti-badge sakti-badge-menunggu',
-                'bg' => '#9A3412',
-                'fg' => '#FFFFFF',
+                'bg' => '#FEF3C7',
+                'fg' => '#92400E',
             ],
         };
     }

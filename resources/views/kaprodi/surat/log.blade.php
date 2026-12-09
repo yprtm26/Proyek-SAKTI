@@ -14,11 +14,7 @@
             </div>
 
             {{-- Tombol Kembali --}}
-            <a href="/kaprodi/dashboard"
-            class="border border-blue-500 text-blue-600 
-                    hover:bg-blue-50 px-3 py-1 rounded text-xs h-fit">
-                Kembali ke Dashboard
-            </a>
+            <x-tombol-kembali-dashboard href="/kaprodi/dashboard" />
         </div>
 
 

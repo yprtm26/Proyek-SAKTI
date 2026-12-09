@@ -16,6 +16,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Penulisan & Publikasi Artikel Ilmiah',
                 'slug' => 'surat-tugas-penulisan-publikasi-artikel-ilmiah',
+                'indeks_kegiatan' => 'penelitian',
                 'kode' => 'ST PN.10',
                 'target_user' => 'dosen', 
                 'aktif' => true,
@@ -44,6 +45,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Penulisan Laporan Penelitian',
                 'slug' => 'surat-tugas-penulisan-laporan-penelitian',
+                'indeks_kegiatan' => 'penelitian',
                 'kode' => 'ST PN.10',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -72,6 +74,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Pelatihan',
                 'slug' => 'surat-tugas-pelatihan',
+                'indeks_kegiatan' => 'pengabdian',
                 'kode' => 'ST KP.40',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -101,6 +104,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Pendaftaran Hak Kekayaan Intelektual',
                 'slug' => 'surat-tugas-pendaftaran-hak-kekayaan-intelektual',
+                'indeks_kegiatan' => 'penelitian',
                 'kode' => 'ST PN.20',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -129,6 +133,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Juri Lomba',
                 'slug' => 'surat-tugas-juri-lomba',
+                'indeks_kegiatan' => 'kemahasiswaan',
                 'kode' => 'ST KP.40.03',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -162,6 +167,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Narasumber',
                 'slug' => 'surat-tugas-narasumber',
+                'indeks_kegiatan' => 'kemahasiswaan',
                 'kode' => 'ST KP.40.02',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -194,6 +200,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Pengembangan RPS',
                 'slug' => 'surat-tugas-pengembangan-rps',
+                'indeks_kegiatan' => 'pendidikan',
                 'kode' => 'ST PN.00',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -224,6 +231,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Penulisan Buku Ajar',
                 'slug' => 'surat-tugas-penulisan-buku-ajar',
+                'indeks_kegiatan' => 'pendidikan',
                 'kode' => 'ST PN.20',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -255,6 +263,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Penulisan Dan Publikasi Penelitian',
                 'slug' => 'surat-tugas-penulisan-dan-publikasi-penelitian',
+                'indeks_kegiatan' => 'penelitian',
                 'kode' => 'ST PN.10',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -284,6 +293,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Kegiatan Kuliah',
                 'slug' => 'surat-tugas-kegiatan-kuliah',
+                'indeks_kegiatan' => 'pendidikan',
                 'kode' => 'ST PP.20.05',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -322,6 +332,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Pengembangan Modul',
                 'slug' => 'surat-tugas-pengembangan-modul',
+                'indeks_kegiatan' => 'pendidikan',
                 'kode' => 'ST PN.00',
                 'target_user' => 'dosen', // 🔑 PEMBEDA UTAMA
                 'aktif' => true,
@@ -352,6 +363,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Pengabdian kepada Masyarakat (PkM / P2M)',
                 'slug' => 'surat-tugas-pkm',
+                'indeks_kegiatan' => 'pengabdian',
                 'kode' => 'ST PM.00',
                 'target_user' => 'dosen',
                 'aktif' => true,
@@ -386,6 +398,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Pengampu Mata Kuliah',
                 'slug' => 'surat-tugas-pengampu-mata-kuliah',
+                'indeks_kegiatan' => 'pendidikan',
                 'kode' => 'ST PP.20.07',
                 'target_user' => 'dosen',
                 'aktif' => true,
@@ -415,6 +428,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Pembimbing MBKM / Magang / KKN',
                 'slug' => 'surat-tugas-pembimbing-mbkm',
+                'indeks_kegiatan' => 'kemahasiswaan',
                 'kode' => 'ST PP.20.07',
                 'target_user' => 'dosen',
                 'aktif' => true,
@@ -446,6 +460,7 @@ class JenisSuratDosenSeeder extends Seeder
             [
                 'nama' => 'Surat Tugas Kegiatan / Penugasan Umum',
                 'slug' => 'surat-tugas-kegiatan-umum',
+                'indeks_kegiatan' => 'pengabdian',
                 'kode' => 'ST KP.40',
                 'target_user' => 'dosen',
                 'aktif' => true,

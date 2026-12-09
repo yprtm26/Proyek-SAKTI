@@ -22,7 +22,7 @@
 | **B-23 B** | Pembuatan QR Code verifikasi keaslian pada surat sah | 🟡 Parsial | Menunggu konfirmasi akhir klien (terkait tata letak/tanda tangan vs QR Code); sengaja belum diubah. |
 | **B-24 A** | Validasi format dan keunikan nomor surat sebelum final | ✅ Selesai | `ValidasiNomorSuratB24ATest` (3 test); `NomorSuratValidator`, endpoint `/admin/surat/{id}/validasi-nomor`, tabel `nomor_surat_logs`, indikator & riwayat di UI Admin TU, tolak **422** format salah/duplikat. |
 | **B-24 B** | Pembuatan dokumen PDF final dari surat yang disetujui | ✅ Selesai | `PembuatanPdfFinalB24BTest` (2 test); `SuratPdfService`, simpan PDF A4 ke storage (`pdf_path`, `pdf_generated_at`), endpoint `/admin/surat/{id}/generate-pdf`, guard **400** surat belum sah/belum bernomor valid. |
-| **B-25** | Pembaruan indikator status surat secara real-time | ⛔ Belum | Status masih statis; belum ada polling/WebSocket. |
+| **B-25** | Pembaruan indikator status surat secara real-time | ✅ Selesai | `docs/progres-b-25.md` (4 test + 6 test JS); polling 15 detik via `/api/riwayat-surat`, timeline 5 tahap & fallback reconnect. |
 | **B-29** | Pengunduhan file PDF resmi untuk surat berstatus Selesai | 🟡 Parsial | Endpoint & tautan unduh PDF ada di halaman detail; belum ada tombol khusus pada tabel riwayat. |
 | **B-30** | Generasi nomor surat keluar otomatis dan reset 1 Januari | 🟡 Parsial | `generateNomorSurat()` sudah ada dan reset tahun via filter `whereYear`; belum ada lock transaksi anti race condition. |
 | **B-34** | Penyimpanan otomatis surat keluar Selesai ke arsip | ⛔ Belum | Belum ada tabel/model arsip surat keluar dan trigger auto-simpan. |
@@ -75,16 +75,25 @@
 - **Ringkasan:** Service `App\Services\SuratPdfService`, kolom `pdf_path` & `pdf_generated_at`, penyimpanan file PDF A4 ke storage server (`storage/app/private/surat-final/...`), template `pdf.generic-surat` dengan spasi tunggal & lokasi terpisah (`B-17`), endpoint `POST /admin/surat/{id}/generate-pdf`, dan guard **400** untuk surat belum sah/belum bernomor valid.
 - **Bukti uji:** `php vendor/bin/phpunit --filter=PembuatanPdfFinalB24BTest` → **2 passed**.
 
+### 7. [B-25] Pembaruan indikator status surat secara real-time
+
+- **Status:** ✅ Selesai (AC-1 s.d. AC-3)
+- **Ringkasan:** Endpoint `/api/riwayat-surat` kini mengirim `tahap`, `alur`, dan `updated_at` tanpa menambah route/hak akses baru; helper `statusTahap()` menyamakan peta status PHP–JS. Komponen `<x-status-timeline>` merender 5 tahap dengan `aria-current="step"` + teks "(Tahap saat ini)" dan kontras ≥ 4.5:1. `public/js/status-realtime.js` melakukan polling 15 detik, menjeda saat offline/tab tersembunyi, serta langsung sinkron pada event `online`/`visibilitychange`; `mergeStatus()` menjaga status terakhir tetap tampil saat gagal. Widget ringkas ditambahkan ke dashboard mahasiswa/dosen. Tahap SekFak ditandai "(belum tersedia)" menunggu B-22.
+- **Bukti uji:** `php vendor/bin/phpunit --filter=StatusRealtimeB25Test` → **4 passed (46 assertions)**; `node --test tests/js/status-realtime.test.mjs` → **6 passed**; seluruh JS **51 passed**.
+- **Dokumentasi:** `docs/progres-b-25.md`
+
 ---
 
 ## Hasil Suite Penuh
 
 ```text
+APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: \
+SESSION_DRIVER=array CACHE_STORE=array QUEUE_CONNECTION=sync \
 php vendor/bin/phpunit
-Tests: 178, Assertions: 1012, Failures: 1 (177 passed)
+Tests: 183, Assertions: 1266, Failures: 1 (182 passed)
 ```
 
-Satu kegagalan adalah `ValidasiInputDanEncodingTest` (validasi NPM anti-SQL-injection) yang **sudah gagal pada `origin/main` sebelum perubahan Sprint 3** dan tidak berkaitan dengan B-04/B-17/B-21.
+Satu kegagalan adalah `ValidasiInputDanEncodingTest` (validasi NPM anti-SQL-injection) yang **sudah gagal pada `origin/main` sebelum perubahan Sprint 3** dan tidak berkaitan dengan B-04/B-17/B-21/B-25. Perlu env testing eksplisit karena `.env` lokal memakai MySQL dan `SESSION_DRIVER=file`.
 
 ---
 

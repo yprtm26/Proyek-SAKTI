@@ -21,10 +21,7 @@
         </p>
 
         @auth
-            <a href="{{ auth()->user()->dashboardUrl() }}"
-               class="inline-flex justify-center items-center min-h-[44px] px-5 py-2.5 bg-orange-700 hover:bg-orange-800 text-white font-semibold rounded-lg text-sm transition focus-visible:outline-none">
-                Kembali ke Dashboard
-            </a>
+            <x-tombol-kembali-dashboard :href="auth()->user()->dashboardUrl()" />
         @else
             <a href="{{ route('login') }}"
                class="inline-flex justify-center items-center min-h-[44px] px-5 py-2.5 bg-orange-700 hover:bg-orange-800 text-white font-semibold rounded-lg text-sm transition focus-visible:outline-none">

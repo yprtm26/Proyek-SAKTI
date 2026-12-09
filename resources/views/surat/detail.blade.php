@@ -53,9 +53,16 @@
                     : statusMahasiswa($surat->status);
             @endphp
             <span class="inline-block mt-1 {{ $badge['class'] }}"
-                  style="background-color: {{ $badge['bg'] }}; color: {{ $badge['fg'] }};">
+                  style="background-color: {{ $badge['bg'] }}; color: {{ $badge['fg'] }};"
+                  data-status-badge>
                 {{ $statusLabel }}
             </span>
+            {{-- B-25: timeline tahap status (tampilan detail statis) --}}
+            <x-status-timeline
+                :status="$surat->status"
+                :alur="$surat->jenisSurat?->alur ?? []"
+                :label="$statusLabel"
+            />
         </div>
 
         @if($surat->nomor_surat)
@@ -631,7 +638,10 @@
         statusEl.className = 'mt-2 text-xs font-semibold text-gray-700';
 
         try {
-            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const form = input ? input.closest('form') : null;
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+                || (form ? form.querySelector('input[name="_token"]')?.value : '')
+                || '';
             const res = await fetch(`/admin/surat/${suratId}/validasi-nomor`, {
                 method: 'POST',
                 headers: {

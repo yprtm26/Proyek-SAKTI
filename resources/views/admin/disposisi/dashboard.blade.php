@@ -114,10 +114,6 @@
 
 {{-- Tombol Kembali ke Dashboard --}}
 <div class="mt-6">
-    <a href="{{ url('/admin/dashboard') }}"
-           class="border border-blue-500 text-blue-600 
-                hover:bg-blue-50 px-3 py-1 rounded text-xs h-fit">
-            Kembali ke Dashboard
-        </a>
+    <x-tombol-kembali-dashboard :href="url('/admin/dashboard')" />
     </div>
 @endsection

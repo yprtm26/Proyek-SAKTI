@@ -24,7 +24,12 @@ class NomorSuratValidator
 
     public function normalize(?string $nomor): string
     {
-        return trim((string) TextNormalizer::collapse((string) $nomor));
+        $collapsed = trim((string) TextNormalizer::collapse((string) $nomor));
+
+        // Kode jenis surat boleh mengandung spasi (mis. "ST PN.10"), tetapi
+        // pola nomor resmi tidak memperbolehkan spasi. Buang spasi supaya
+        // nomor hasil generate maupun input admin tetap konsisten.
+        return (string) preg_replace('/\s+/u', '', $collapsed);
     }
 
     public function isValidFormat(?string $nomor): bool

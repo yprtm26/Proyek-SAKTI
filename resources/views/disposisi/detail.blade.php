@@ -343,15 +343,9 @@
 
     {{-- Tombol kembali (kanan) --}}
     @if(Auth::user()->role === 'admin')
-        <a href="{{ url('/admin/disposisi') }}"
-        class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded shadow-sm transition">
-            Kembali ke Dashboard Disposisi
-        </a>
+        <x-tombol-kembali-dashboard :href="url('/admin/disposisi')" label="Kembali ke Dashboard Disposisi" />
     @else
-        <a href="{{ url('/disposisi') }}"
-        class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded shadow-sm transition">
-            Kembali ke Dashboard Disposisi
-        </a>
+        <x-tombol-kembali-dashboard :href="url('/disposisi')" label="Kembali ke Dashboard Disposisi" />
     @endif
 </div>
 

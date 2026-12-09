@@ -15,6 +15,7 @@ if (!function_exists('generateNomorSurat')) {
         $tahun        = now()->year;
         $bulanRomawi  = bulanRomawi(now()->month);
         $scope        = $surat->jenisSurat->scope_nomor; // boleh null
+        $kode         = (string) preg_replace('/\s+/u', '', trim((string) $surat->jenisSurat->kode));
 
         // ===============================
         // 2. Ambil surat terakhir (counter)
@@ -53,10 +54,10 @@ if (!function_exists('generateNomorSurat')) {
         // ===============================
         // Fakultas / Dosen / Default
         if ($scope === 'FTI' || is_null($scope)) {
-            return "{$nextNumber}/FTI/{$surat->jenisSurat->kode}/{$bulanRomawi}/{$tahun}";
+            return "{$nextNumber}/FTI/{$kode}/{$bulanRomawi}/{$tahun}";
         }
 
         // Mahasiswa per PRODI
-        return "No.{$nextNumber}/{$surat->user->prodi}/{$surat->jenisSurat->kode}/{$bulanRomawi}/{$tahun}";
+        return "No.{$nextNumber}/{$surat->user->prodi}/{$kode}/{$bulanRomawi}/{$tahun}";
     }
 }

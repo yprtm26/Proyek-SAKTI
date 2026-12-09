@@ -79,6 +79,11 @@ Aplikasi pengajuan dan administrasi surat Fakultas Teknologi Informasi berbasis 
 - **Riwayat Pengajuan Pengusul (`B-27`)**: Daftar riwayat seluruh pengajuan surat pengusul (`GET /riwayat-surat`, `GET /api/riwayat-surat`, `/mahasiswa/surat`, `/dosen/surat`) menampilkan nomor surat, tanggal, badge status berkontras `>= 4.5:1`, dan *empty state* yang informatif.
 - **Pratinjau Dokumen Surat (`B-28`)**: Pratinjau surat terformat (`GET /surat/{id}/pratinjau`) melalui modal `Escape`-closable (tipografi `>= 14px`, kontras `21:1`) serta halaman 404 yang aman.
 
+### Fitur Sprint 3
+
+- **Manajemen role oleh Super Admin (`B-04`)**, **spasi tunggal & lokasi terpisah (`B-17`)**, **persetujuan Kaprodi (`B-21`)**, **keputusan akhir Dekan (`B-23 A`)**, **validasi nomor surat (`B-24 A`)**, dan **PDF final (`B-24 B`)**.
+- **Indikator status real-time (`B-25`)**: badge dan timeline `TU → Kaprodi → SekFak → Dekan → Selesai` diperbarui otomatis tanpa refresh via polling `/api/riwayat-surat` (15 detik), dengan Kontras AA, `aria-current="step"`, dan fallback saat koneksi putus. Dashboard mahasiswa/dosen menampilkan widget "Status Pengajuan Terbaru". Detail: `docs/progres-b-25.md`.
+
 ---
 
 ## Kebutuhan Sistem
@@ -132,6 +137,16 @@ Menjalankan test fitur Sprint 2 (`B-14` hingga `B-28`):
 php artisan test --filter="HapusDrafB14Test|AntreanFifoTuB19Test|VerifikasiRevisiTuB20Test|RiwayatPengusulB27Test|PratinjauSuratB28Test"
 ```
 
+Test fitur Sprint 3 (`B-25`) — gunakan env testing eksplisit bila `.env` lokal memakai MySQL:
+
+```bash
+APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: \
+SESSION_DRIVER=array CACHE_STORE=array QUEUE_CONNECTION=sync \
+php vendor/bin/phpunit --filter=StatusRealtimeB25Test
+
+node --test tests/js/status-realtime.test.mjs
+```
+
 ---
 
 ## Dokumentasi Pendukung
@@ -151,6 +166,7 @@ php artisan test --filter="HapusDrafB14Test|AntreanFifoTuB19Test|VerifikasiRevis
 - `docs/progres-b-13a.md` — progres penyimpanan draf pengajuan surat
 - `docs/progres-b-13b.md` — progres edit dan kirim draf surat
 - `docs/progres-b-15a.md` — progres pengelolaan template surat
+- `docs/progres-b-25.md` — progres indikator status real-time (Sprint 3)
 
 ---
 

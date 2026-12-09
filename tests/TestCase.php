@@ -11,6 +11,24 @@ abstract class TestCase extends BaseTestCase
 {
     protected function setUp(): void
     {
+        // phpunit.xml tidak selalu mengalahkan .env (APP_ENV/DB_CONNECTION dari
+        // .env tetap terbaca). Paksa DB in-memory SEBELUM aplikasi dibootstrap
+        // agar RefreshDatabase tidak pernah menghapus database MySQL lokal.
+        foreach ([
+            'APP_ENV' => 'testing',
+            'DB_CONNECTION' => 'sqlite',
+            'DB_DATABASE' => ':memory:',
+            'CACHE_STORE' => 'array',
+            'SESSION_DRIVER' => 'array',
+            'BROADCAST_CONNECTION' => 'null',
+            'MAIL_MAILER' => 'array',
+            'QUEUE_CONNECTION' => 'sync',
+        ] as $key => $value) {
+            putenv($key . '=' . $value);
+            $_ENV[$key] = $value;
+            $_SERVER[$key] = $value;
+        }
+
         parent::setUp();
 
         // Test tidak boleh menghubungi server LDAP kampus. Secara default

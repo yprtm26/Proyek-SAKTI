@@ -1,11 +1,20 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $statusTidakAktif = ['disetujui_final', 'ditolak'];
+    $daftarRingkas = $suratRingkas ?? [];
+    $jumlahAktif = collect($daftarRingkas)->filter(
+        fn ($item) => ! in_array((string) $item->status, $statusTidakAktif, true)
+    )->count();
+    $adaRingkas = count($daftarRingkas) > 0;
+@endphp
+
 <main class="max-w-7xl mx-auto px-6 py-8">
 
     {{-- TITLE + SEARCH --}}
     <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-8">
-        
+
         <h2 class="text-2xl font-semibold text-gray-700 flex items-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                  stroke-width="1.5" stroke="currentColor" class="w-10 h-10">
@@ -104,89 +113,168 @@
         </div>
     </div>
 
-    {{-- FILTER INDEKS KEGIATAN (US-07) --}}
-    <form method="GET" action="{{ url('/dosen/dashboard') }}" class="mb-6 flex flex-col sm:flex-row sm:items-end gap-3">
-        @if($search)
-            <input type="hidden" name="search" value="{{ $search }}">
-        @endif
-        <div class="w-full sm:max-w-sm">
-            <label for="indeks_kegiatan" class="block text-sm font-semibold text-gray-700 mb-1">
-                Filter surat tugas berdasarkan indeks kegiatan
-            </label>
-            <select id="indeks_kegiatan" name="indeks_kegiatan"
-                    class="w-full border border-gray-300 rounded-lg px-3 py-2 bg-white text-gray-800 cursor-pointer
-                           focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2">
-                <option value="">Semua formulir</option>
-                <option value="pendidikan" @selected($indeksKegiatan === 'pendidikan')>Pendidikan</option>
-                <option value="penelitian" @selected($indeksKegiatan === 'penelitian')>Penelitian</option>
-                <option value="pengabdian" @selected($indeksKegiatan === 'pengabdian')>Pengabdian</option>
-                <option value="kemahasiswaan" @selected($indeksKegiatan === 'kemahasiswaan')>Kemahasiswaan</option>
-            </select>
-        </div>
-        <button type="submit" class="min-h-11 px-4 py-2 rounded-lg bg-green-700 text-white font-semibold hover:bg-green-800 active:bg-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2">
-            Terapkan filter
+    {{-- NAVIGASI TAB (sama seperti dashboard mahasiswa) --}}
+    <div role="tablist" aria-label="Navigasi dashboard" class="flex items-center gap-1 border-b border-gray-200 mb-6">
+        <button type="button"
+                id="tab-ajukan"
+                role="tab"
+                data-tab="ajukan"
+                aria-controls="panel-ajukan"
+                aria-selected="true"
+                tabindex="0"
+                class="sakti-tab">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 shrink-0" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
+            </svg>
+            <span>Ajukan Surat</span>
         </button>
-        @if($indeksKegiatan)
-            <a href="{{ url('/dosen/dashboard') }}{{ $search ? '?search='.urlencode($search) : '' }}" class="min-h-11 inline-flex items-center px-3 py-2 text-green-800 font-medium underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700">
-                Hapus filter
-            </a>
-        @endif
-    </form>
 
-    {{-- CARD SURAT --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 items-stretch">
-
-        @foreach($jenisSurat as $surat)
-            <div class="bg-white border border-gray-200
-                        rounded-xl p-5
-                        shadow-sm hover:shadow-md
-                        hover:-translate-y-0.5 transition-all duration-200
-                        flex flex-col items-center text-center h-full">
-
-                <div class="flex justify-center text-gray-500 mb-6">
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         fill="none"
-                         viewBox="0 0 24 24"
-                         stroke-width="1.5"
-                         stroke="currentColor"
-                         class="w-10 h-10">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                              d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15
-                              a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0
-                              A2.25 2.25 0 0 0 19.5 4.5h-15
-                              a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243
-                              a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615
-                              a2.25 2.25 0 0 1-2.36 0L3.32 8.91
-                              a2.25 2.25 0 0 1-1.07-1.916V6.75" />
-                    </svg>
-                </div>
-
-                <h3 class="text-sm font-semibold text-gray-800 mb-4 line-clamp-2">
-                    {{ $surat->nama }}
-                </h3>
-
-                <a href="{{ url('/dosen/surat/ajukan/'.$surat->id) }}"
-                   class="w-full bg-green-500 hover:bg-green-600
-                          text-white text-sm font-semibold
-                          py-2.5 rounded-lg transition mt-auto">
-                    + Ajukan Surat
-                </a>
-            </div>
-        @endforeach
-
-        {{-- JIKA KOSONG --}}
-        @if($jenisSurat->isEmpty())
-            <div class="col-span-full text-center text-gray-700 mt-6" role="status">
-                @if($indeksKegiatan)
-                    Tidak ada formulir aktif pada kategori {{ ucfirst($indeksKegiatan) }}.
-                @else
-                    Jenis surat tidak ditemukan.
-                @endif
-            </div>
-        @endif
-
+        <button type="button"
+                id="tab-status"
+                role="tab"
+                data-tab="status"
+                aria-controls="panel-status"
+                aria-selected="false"
+                tabindex="-1"
+                class="sakti-tab">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 shrink-0" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+            </svg>
+            <span>Status Pengajuan</span>
+            <span class="sakti-tab-count" data-active-count @if($jumlahAktif === 0) hidden @endif>{{ $jumlahAktif }}</span>
+        </button>
     </div>
 
+    {{-- ISI TAB 1: filter + formulir dosen (isi lama, tidak diubah) --}}
+    <section id="panel-ajukan"
+             role="tabpanel"
+             data-panel="ajukan"
+             aria-labelledby="tab-ajukan"
+             tabindex="0"
+             class="focus:outline-none scroll-mt-6">
+
+        {{-- FILTER INDEKS KEGIATAN (US-07): chip sekali klik, tanpa tombol terapkan --}}
+        <div class="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Filter indeks kegiatan">
+            <span class="mr-1 text-sm font-semibold text-gray-700">Indeks kegiatan:</span>
+
+            <a href="{{ url('/dosen/dashboard') }}{{ $search ? '?search='.urlencode($search) : '' }}"
+               class="sakti-filter-chip @if(! $indeksKegiatan) is-aktif @endif"
+               @if(! $indeksKegiatan) aria-current="true" @endif>
+                Semua
+            </a>
+
+            @foreach([
+                'pendidikan' => 'Pendidikan',
+                'penelitian' => 'Penelitian',
+                'pengabdian' => 'Pengabdian',
+                'kemahasiswaan' => 'Kemahasiswaan',
+            ] as $kunci => $label)
+                <a href="{{ url('/dosen/dashboard') }}?indeks_kegiatan={{ $kunci }}{{ $search ? '&search='.urlencode($search) : '' }}"
+                   class="sakti-filter-chip @if($indeksKegiatan === $kunci) is-aktif @endif"
+                   @if($indeksKegiatan === $kunci) aria-current="true" @endif>
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+
+        {{-- CARD SURAT --}}
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 items-stretch">
+
+            @foreach($jenisSurat as $surat)
+                <div class="bg-white border border-gray-200
+                            rounded-xl p-5
+                            shadow-sm hover:shadow-md
+                            hover:-translate-y-0.5 transition-all duration-200
+                            flex flex-col items-center text-center h-full">
+
+                    <div class="flex justify-center text-gray-500 mb-6">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             fill="none"
+                             viewBox="0 0 24 24"
+                             stroke-width="1.5"
+                             stroke="currentColor"
+                             class="w-10 h-10">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                  d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15
+                                  a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0
+                                  A2.25 2.25 0 0 0 19.5 4.5h-15
+                                  a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243
+                                  a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615
+                                  a2.25 2.25 0 0 1-2.36 0L3.32 8.91
+                                  a2.25 2.25 0 0 1-1.07-1.916V6.75" />
+                        </svg>
+                    </div>
+
+                    <h3 class="text-sm font-semibold text-gray-800 mb-4 line-clamp-2">
+                        {{ $surat->nama }}
+                    </h3>
+
+                    <a href="{{ url('/dosen/surat/ajukan/'.$surat->id) }}"
+                       class="w-full bg-green-500 hover:bg-green-600
+                              text-white text-sm font-semibold
+                              py-2.5 rounded-lg transition mt-auto">
+                        + Ajukan Surat
+                    </a>
+                </div>
+            @endforeach
+
+            {{-- JIKA KOSONG --}}
+            @if($jenisSurat->isEmpty())
+                <div class="col-span-full text-center text-gray-700 mt-6" role="status">
+                    @if($indeksKegiatan)
+                        Tidak ada formulir aktif pada kategori {{ ucfirst($indeksKegiatan) }}.
+                    @else
+                        Jenis surat tidak ditemukan.
+                    @endif
+                </div>
+            @endif
+
+        </div>
+    </section>
+
+    {{-- ISI TAB 2: kartu status terbaru (tetap tampil seperti sebelum ada tab) --}}
+    <section id="panel-status"
+             role="tabpanel"
+             data-panel="status"
+             aria-labelledby="tab-status"
+             tabindex="0"
+             hidden
+             class="focus:outline-none">
+
+        @if(! $adaRingkas)
+            <div class="bg-white border border-gray-200 rounded-xl p-8 sm:p-12 text-center shadow-sm">
+                <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-[#92400E]">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-7 h-7" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                </div>
+                <h3 class="text-base font-semibold text-gray-800">Belum ada pengajuan surat</h3>
+                <p class="mx-auto mt-1.5 max-w-md text-sm text-gray-500">
+                    Anda belum memiliki pengajuan yang sedang diproses. Ajukan surat pertama Anda sekarang.
+                </p>
+                <button type="button"
+                        data-tab-target="ajukan"
+                        class="sakti-touch-target mt-5 inline-flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white text-sm font-semibold py-2.5 px-5 rounded-lg transition">
+                    + Ajukan Surat
+                </button>
+            </div>
+        @else
+            {{-- B-25: status terbaru dipantau otomatis tanpa refresh --}}
+            @include('surat.partials.status-ringkas', [
+                'suratRingkas' => $daftarRingkas,
+                'role' => 'dosen',
+                'riwayatUrl' => '/dosen/surat',
+            ])
+
+            <div class="flex justify-end">
+                <button type="button"
+                        data-tab-target="ajukan"
+                        class="sakti-touch-target inline-flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white text-sm font-semibold py-2.5 px-5 rounded-lg transition">
+                    + Ajukan Surat Lagi
+                </button>
+            </div>
+        @endif
+    </section>
 </main>
 
 <script>
@@ -197,8 +285,53 @@
 
         timer = setTimeout(() => {
             document.getElementById('searchForm').submit();
-        }, 400);
+        }, 400); 
     });
+
+    // Pemisah tab: hanya berpindah panel, tanpa reload halaman.
+    (function () {
+        const tabs = Array.from(document.querySelectorAll('[role="tab"][data-tab]'));
+        const panels = Array.from(document.querySelectorAll('[role="tabpanel"][data-panel]'));
+
+        function aktifkanTab(nama, fokus = false) {
+            tabs.forEach((tab) => {
+                const aktif = tab.dataset.tab === nama;
+                tab.setAttribute('aria-selected', aktif ? 'true' : 'false');
+                tab.tabIndex = aktif ? 0 : -1;
+            });
+            panels.forEach((panel) => {
+                panel.hidden = panel.dataset.panel !== nama;
+            });
+            if (fokus) {
+                const tab = tabs.find((item) => item.dataset.tab === nama);
+                if (tab) tab.focus();
+            }
+        }
+
+        tabs.forEach((tab, index) => {
+            tab.addEventListener('click', () => aktifkanTab(tab.dataset.tab));
+            tab.addEventListener('keydown', (event) => {
+                let target = null;
+                if (event.key === 'ArrowRight') {
+                    target = tabs[(index + 1) % tabs.length];
+                } else if (event.key === 'ArrowLeft') {
+                    target = tabs[(index - 1 + tabs.length) % tabs.length];
+                } else if (event.key === 'Home') {
+                    target = tabs[0];
+                } else if (event.key === 'End') {
+                    target = tabs[tabs.length - 1];
+                }
+                if (target) {
+                    event.preventDefault();
+                    aktifkanTab(target.dataset.tab, true);
+                }
+            });
+        });
+
+        document.querySelectorAll('[data-tab-target]').forEach((button) => {
+            button.addEventListener('click', () => aktifkanTab(button.dataset.tabTarget, true));
+        });
+    })();
 </script>
 
 @endsection

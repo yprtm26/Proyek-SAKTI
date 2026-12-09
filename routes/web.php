@@ -324,9 +324,13 @@ Route::get('/api/riwayat-surat', function (Request $request) {
             'jenis_surat' => $surat->jenisSurat?->nama,
             'status' => $surat->status,
             'status_label' => $statusLabel,
+            'tahap' => statusTahap((string) $surat->status),
+            'alur' => $surat->jenisSurat?->alur ?? [],
             'catatan_revisi' => $surat->catatan_revisi,
             'alasan_tolak' => $surat->alasan_tolak,
             'tanggal' => $surat->created_at?->format('d/m/Y H:i'),
+            // B-25: penanda perubahan untuk polling status (tanpa refresh manual).
+            'updated_at' => $surat->updated_at?->toIso8601String(),
         ];
     });
 
@@ -673,7 +677,14 @@ Route::post('/notifikasi/read-all', function () {
                 ->orderBy('nama')
                 ->get();
 
-            return view('dosen.dashboard', compact('jenisSurat', 'search', 'indeksKegiatan'));
+            // B-25: ringkasan status terakhir milik dosen yang dipantau secara berkala.
+            $suratRingkas = SuratPengajuan::with('jenisSurat')
+                ->where('user_id', Auth::id())
+                ->latest()
+                ->limit(5)
+                ->get();
+
+            return view('dosen.dashboard', compact('jenisSurat', 'search', 'indeksKegiatan', 'suratRingkas'));
         });
 
         /*
@@ -1082,7 +1093,14 @@ Route::post('/notifikasi/read-all', function () {
                 ->orderBy('nama')
                 ->get();
 
-            return view('mahasiswa.dashboard', compact('jenisSurat', 'search'));
+            // B-25: ringkasan status terakhir milik mahasiswa yang dipantau secara berkala.
+            $suratRingkas = SuratPengajuan::with('jenisSurat')
+                ->where('user_id', Auth::id())
+                ->latest()
+                ->limit(5)
+                ->get();
+
+            return view('mahasiswa.dashboard', compact('jenisSurat', 'search', 'suratRingkas'));
         });
 
         // FORM SURAT (DINAMIS BERDASARKAN JENIS)
