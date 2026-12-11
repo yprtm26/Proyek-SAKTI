@@ -8,16 +8,51 @@
     </h2>
 
     <div class="flex flex-wrap gap-2">
-        <a href="{{ url('/admin/template-surat') }}"
-           class="sakti-touch-target inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-400 text-gray-900 text-sm font-semibold rounded-lg hover:bg-gray-100 transition">
-            Kelola Template
+        <a href="{{ auth()->user()->role === 'admin' ? url('/admin/disposisi') : url('/disposisi') }}"
+           class="sakti-touch-target inline-flex items-center gap-2 px-4 py-2 bg-green-700 text-white text-sm font-semibold rounded-lg hover:bg-green-800 transition">
+            Dashboard Disposisi
         </a>
 
         <a href="{{ url('/admin/surat') }}"
            class="sakti-touch-target inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-400 text-gray-900 text-sm font-semibold rounded-lg hover:bg-gray-100 transition">
             Log Surat
         </a>
+
+        <a href="{{ url('/admin/template-surat') }}"
+           class="sakti-touch-target inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-400 text-gray-900 text-sm font-semibold rounded-lg hover:bg-gray-100 transition">
+            Kelola Template
+        </a>
     </div>
+</div>
+
+{{-- NAVIGASI TAB: Mahasiswa / Dosen (di luar filter, sejajar seperti dashboard mahasiswa) --}}
+<div role="tablist" aria-label="Jenis pengajuan surat"
+     class="flex items-center gap-1 border-b border-gray-200 mb-6">
+    <a href="{{ url('/admin/dashboard') }}"
+       role="tab"
+       aria-selected="false"
+       class="sakti-tab">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+             stroke-width="1.5" stroke="currentColor"
+             class="w-5 h-5 shrink-0" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+        </svg>
+        <span>Mahasiswa</span>
+    </a>
+
+    <a href="{{ url('/admin/dashboard-dosen') }}"
+       role="tab"
+       aria-selected="true"
+       class="sakti-tab">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+             stroke-width="1.5" stroke="currentColor"
+             class="w-5 h-5 shrink-0" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M3 9.75 12 3l9 6.75V21a.75.75 0 0 1-.75.75H3.75A.75.75 0 0 1 3 21V9.75Z" />
+        </svg>
+        <span>Dosen</span>
+    </a>
 </div>
 
 {{-- ================= FILTER & SEARCH ================= --}}
@@ -82,14 +117,6 @@
                     class="sakti-touch-target w-full px-3 py-2 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-lg">
                 Terapkan
             </button>
-        </div>
-
-        {{-- SWITCH --}}
-        <div class="lg:col-span-2">
-            <a href="/admin/dashboard"
-               class="sakti-touch-target w-full px-3 py-2 bg-orange-50 border border-orange-400 text-orange-900 text-sm font-bold rounded-lg hover:bg-orange-100 text-center">
-                Surat Mahasiswa
-            </a>
         </div>
 
     </div>

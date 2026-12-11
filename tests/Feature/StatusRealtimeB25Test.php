@@ -94,7 +94,8 @@ class StatusRealtimeB25Test extends TestCase
     public function test_riwayat_dan_dashboard_merender_badge_timeline_serta_wadah_polling(): void
     {
         $mhs = $this->makeUser('mahasiswa');
-        $template = $this->makeTemplate();
+        // Surat Keterangan Aktif: alur Admin TU -> Kaprodi -> Selesai.
+        $template = $this->makeTemplate(['admin', 'kaprodi']);
         $surat = SuratPengajuan::create([
             'user_id' => $mhs->id,
             'jenis_surat_id' => $template->id,
@@ -110,17 +111,42 @@ class StatusRealtimeB25Test extends TestCase
         $halaman->assertSee('data-status-badge', false);
         $halaman->assertSee('data-stage="tu"', false);
         $halaman->assertSee('data-stage="kaprodi"', false);
-        $halaman->assertSee('data-stage="sekfak"', false);
+        $halaman->assertSee('data-stage="selesai"', false);
         $halaman->assertSee('aria-current="step"', false);
         $halaman->assertSee('(Tahap saat ini)');
-        $halaman->assertSee('(belum tersedia)');
+        // Hanya tahap sesuai alur yang dirender.
+        $halaman->assertDontSee('data-stage="sekfak"', false);
+        $halaman->assertDontSee('data-stage="dekan"', false);
+        $halaman->assertDontSee('(belum tersedia)');
+        $halaman->assertDontSee('(tidak dalam alur)');
         $halaman->assertSee('data-sync-status', false);
 
         $dashboard = $this->actingAs($mhs)->get('/mahasiswa/dashboard');
         $dashboard->assertOk();
         $dashboard->assertSee('Status Pengajuan Terbaru');
         $dashboard->assertSee('data-status-realtime', false);
-        $dashboard->assertSee('data-stage="dekan"', false);
+        $dashboard->assertSee('data-stage="kaprodi"', false);
+        $dashboard->assertDontSee('data-stage="dekan"', false);
+    }
+
+    public function test_timeline_hanya_menampilkan_tahap_yang_ada_di_alur_template(): void
+    {
+        $mhs = $this->makeUser('mahasiswa');
+        $template = $this->makeTemplate(['admin']);
+        $surat = SuratPengajuan::create([
+            'user_id' => $mhs->id,
+            'jenis_surat_id' => $template->id,
+            'data' => ['keperluan' => 'Uji alur pendek'],
+            'status' => 'menunggu',
+        ]);
+
+        $html = $this->actingAs($mhs)->get('/riwayat-surat')->getContent();
+
+        $this->assertSame(2, substr_count($html, 'data-stage="tu"')); // desktop + mobile
+        $this->assertStringContainsString('data-stage="selesai"', $html);
+        $this->assertStringNotContainsString('data-stage="kaprodi"', $html);
+        $this->assertStringNotContainsString('data-stage="sekfak"', $html);
+        $this->assertStringNotContainsString('data-stage="dekan"', $html);
     }
 
     public function test_endpoint_polling_hanya_mengembalikan_surat_milik_sendiri_dan_menolak_staf(): void

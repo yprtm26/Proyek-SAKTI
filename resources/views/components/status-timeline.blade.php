@@ -1,7 +1,9 @@
-{{-- B-25: Timeline tahap status (TU -> Kaprodi -> SekFak -> Dekan -> Selesai).
+{{-- B-25: Timeline tahap status. Hanya tahap yang benar-benar dilalui oleh
+     jenis surat (JenisSurat.alur) yang dirender, ditambah tahap aktif dan Selesai.
+     Kunci alur template ("admin") disamakan dengan kunci tahap UI ("tu").
 
      State tiap tahap: done (✓), current (● + teks "(Tahap saat ini)"),
-     upcoming (○), atau na (–, tahap belum tersedia / tidak ada di alur).
+     upcoming (○), atau na (–, SekFak belum tersedia karena B-22 belum ada).
      Marker hanya hiasan (aria-hidden); status disampaikan lewat teks dan
      aria-current="step" agar tidak bergantung pada warna saja (AC-2). --}}
 @props([
@@ -18,6 +20,35 @@
     $statusSelesai = $status === 'disetujui_final';
     $statusLabel = $label ?? statusMahasiswa($status);
 
+    // Alias nilai alur di template ke kunci tahap yang dipakai UI (sama dengan stepper).
+    $aliasAlur = [
+        'admin' => 'tu',
+        'tu' => 'tu',
+        'admin_tu' => 'tu',
+        'kaprodi' => 'kaprodi',
+        'sekfak' => 'sekfak',
+        'sek_fakultas' => 'sekfak',
+        'sekfakultas' => 'sekfak',
+        'dekan' => 'dekan',
+    ];
+
+    $alurKeys = [];
+    foreach ($alur as $item) {
+        if (! is_string($item)) {
+            continue;
+        }
+        $normalisasi = strtolower(str_replace([' ', '-'], '_', trim($item)));
+        $kunci = $aliasAlur[$normalisasi] ?? null;
+        if ($kunci !== null) {
+            $alurKeys[$kunci] = true;
+        }
+    }
+
+    // Template tanpa alur tetap dianggap melalui Admin TU (data lama).
+    if ($alurKeys === []) {
+        $alurKeys['tu'] = true;
+    }
+
     $stages = [
         ['key' => 'tu', 'label' => 'Admin TU'],
         ['key' => 'kaprodi', 'label' => 'Kaprodi'],
@@ -25,6 +56,15 @@
         ['key' => 'dekan', 'label' => 'Dekan'],
         ['key' => 'selesai', 'label' => 'Selesai'],
     ];
+
+    // Tampilkan hanya alur surat + tahap yang sedang aktif + Selesai.
+    $stages = array_values(array_filter($stages, function (array $stage) use ($alurKeys, $tahapAktif): bool {
+        if ($stage['key'] === 'selesai') {
+            return true;
+        }
+
+        return isset($alurKeys[$stage['key']]) || $tahapAktif === $stage['key'];
+    }));
     $keys = array_column($stages, 'key');
     $activeIndex = array_search($tahapAktif, $keys, true);
 @endphp
@@ -36,18 +76,10 @@
      aria-label="Tahap proses surat">
     @foreach($stages as $index => $stage)
         @php
-            $isNa = false;
-            $naNote = '';
-
-            if ($stage['key'] === 'sekfak') {
-                // B-22 belum diimplementasikan: tahap tetap ditampilkan sebagai
-                // label, tetapi dinyatakan belum tersedia.
-                $isNa = ! in_array('sekfak', $alur, true);
-                $naNote = '(belum tersedia)';
-            } elseif (in_array($stage['key'], ['kaprodi', 'dekan'], true)) {
-                $isNa = ! $statusSelesai && ! in_array($stage['key'], $alur, true);
-                $naNote = '(tidak dalam alur)';
-            }
+            // Tahap di luar alur sudah tidak dirender. Yang tersisa adalah
+            // SekFak (B-22 belum ada) atau tahap lain yang sedang aktif.
+            $isNa = $stage['key'] === 'sekfak';
+            $naNote = '(belum tersedia)';
 
             if ($statusSelesai) {
                 $state = 'done';

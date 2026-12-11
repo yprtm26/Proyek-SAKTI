@@ -541,7 +541,7 @@
                     <input id="nomor_surat_finalisasi"
                            type="text"
                            name="nomor_surat"
-                           value="{{ old('nomor_surat', $surat->nomor_surat ?? generateNomorSurat($surat)) }}"
+                           value="{{ old('nomor_surat', $surat->nomor_surat ?? previewNomorSurat($surat)) }}"
                            class="w-full border border-gray-400 rounded-lg px-3 py-2 text-gray-900 font-mono text-sm"
                            required>
                     <button type="button"

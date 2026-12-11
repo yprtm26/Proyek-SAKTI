@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -18,6 +19,7 @@ use Carbon\Carbon;
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\TemplateSuratController;
+use App\Services\NomorSuratGenerator;
 use App\Services\NomorSuratValidator;
 use App\Services\SecurityAuditLogger;
 use App\Services\SuratPdfService;
@@ -331,6 +333,10 @@ Route::get('/api/riwayat-surat', function (Request $request) {
             'tanggal' => $surat->created_at?->format('d/m/Y H:i'),
             // B-25: penanda perubahan untuk polling status (tanpa refresh manual).
             'updated_at' => $surat->updated_at?->toIso8601String(),
+            // B-29: tautan unduh hanya tersedia untuk surat yang sudah selesai.
+            'unduh_url' => $surat->status === 'disetujui_final'
+                ? '/surat/' . $surat->id . '/unduh-pdf'
+                : null,
         ];
     });
 
@@ -354,6 +360,38 @@ Route::get('/surat/{id}/pratinjau', function (Request $request, $id) {
 
     return view('surat.pratinjau', compact('surat'));
 })->middleware('role:mahasiswa,dosen,admin,kaprodi,dekan')->name('surat.pratinjau');
+
+/*
+|--------------------------------------------------------------------------
+| B-29: UNDUH PDF RESMI UNTUK SURAT BERSTATUS SELESAI (PENGUSUL)
+|--------------------------------------------------------------------------
+| Endpoint ini ditambahkan tanpa mengubah endpoint PDF lama
+| (/mahasiswa/surat/{id}/pdf dan /dosen/surat/{id}/pdf) yang tetap dipakai
+| untuk pratinjau/cetak ulang oleh pengusul maupun staf.
+*/
+Route::get('/surat/{id}/unduh-pdf', function ($id, SuratPdfService $pdfService) {
+    $surat = SuratPengajuan::with(['user', 'jenisSurat'])->findOrFail($id);
+
+    // AC-3: hanya pemilik surat yang boleh mengunduh berkas resmi.
+    if ($surat->user_id !== Auth::id()) {
+        abort(403, 'ANDA TIDAK MEMILIKI AKSES KE SURAT INI');
+    }
+
+    if ($surat->status !== 'disetujui_final') {
+        abort(403, 'PDF resmi hanya dapat diunduh untuk surat yang sudah selesai.');
+    }
+
+    // Memakai berkas final hasil B-24 B bila ada; generate hanya sebagai fallback.
+    $bytes = $pdfService->getOrGenerateBytes($surat);
+
+    return response()->streamDownload(
+        function () use ($bytes) {
+            echo $bytes;
+        },
+        $pdfService->downloadFilename($surat),
+        ['Content-Type' => 'application/pdf']
+    );
+})->middleware('role:mahasiswa,dosen')->name('surat.unduh-pdf');
 
 /*
 |--------------------------------------------------------------------------
@@ -2081,10 +2119,13 @@ Route::post('/notifikasi/read-all', function () {
                     $surat->refresh();
                     $surat->load(['user','jenisSurat']);
 
-                    if (!$surat->nomor_surat) {
-                        $surat->nomor_surat = generateNomorSurat($surat);
-                        $surat->save();
-                    }
+                    // B-30: reservasi nomor + simpan hasil dalam satu transaksi.
+                    DB::transaction(function () use ($surat) {
+                        if (!$surat->nomor_surat) {
+                            $surat->nomor_surat = generateNomorSurat($surat);
+                            $surat->save();
+                        }
+                    });
 
                     $msg = 'Surat disetujui final';
                     $notifTitle = 'Surat Disetujui';
@@ -2294,6 +2335,9 @@ Route::post('/notifikasi/read-all', function () {
             // =========================
             $tanggalTTD = Carbon::parse($request->tanggal_ttd)
                 ->setTimeFromTimeString(now()->format('H:i:s'));
+
+            // B-30: nomor manual tetap dihitung dalam counter tahunan.
+            app(NomorSuratGenerator::class)->syncNomor($surat, $nomorSuratBaru, $tanggalTTD);
 
             $surat->update([
                 'status' => 'disetujui_final',
@@ -3009,10 +3053,13 @@ Route::post('/notifikasi/read-all', function () {
             $surat->refresh();
             $surat->load(['user','jenisSurat']);
 
-            if (!$surat->nomor_surat) {
-                $surat->nomor_surat = generateNomorSurat($surat);
-                $surat->save();
-            }
+            // B-30: reservasi nomor + simpan hasil dalam satu transaksi.
+            DB::transaction(function () use ($surat) {
+                if (!$surat->nomor_surat) {
+                    $surat->nomor_surat = generateNomorSurat($surat);
+                    $surat->save();
+                }
+            });
 
             // ================================
             // NOTIF KE MAHASISWA
@@ -3325,18 +3372,23 @@ Route::post('/notifikasi/read-all', function () {
             // ============================
             // JIKA MAHASISWA → LANGSUNG FINAL
             // ============================
-            $nomorSurat = generateNomorSurat($surat);
+            // B-30: nomor direservasi dan status final disimpan dalam satu
+            // transaksi. Waktu keputusan dipakai untuk tahun/bulan penomoran.
+            $nomorSurat = null;
+            DB::transaction(function () use ($surat, $waktuKeputusan, &$nomorSurat) {
+                $nomorSurat = generateNomorSurat($surat, $waktuKeputusan);
 
-            $surat->status = 'disetujui_final';
-            $surat->diputuskan_dekan_at = $waktuKeputusan;
-            $surat->diputuskan_dekan_oleh = Auth::id();
-            $surat->keputusan_dekan = 'disetujui';
-            $surat->alasan_tolak = null;
-            $surat->tanggal_disetujui_final = $waktuKeputusan;
-            $surat->nomor_surat = $nomorSurat;
-            $surat->qr_token = $surat->qr_token ?? Str::uuid();
-            $surat->penandatangan = Auth::user()->name ?: 'Dr. Ummi Azizah Rachmawati, M.Kom.';
-            $surat->save();
+                $surat->status = 'disetujui_final';
+                $surat->diputuskan_dekan_at = $waktuKeputusan;
+                $surat->diputuskan_dekan_oleh = Auth::id();
+                $surat->keputusan_dekan = 'disetujui';
+                $surat->alasan_tolak = null;
+                $surat->tanggal_disetujui_final = $waktuKeputusan;
+                $surat->nomor_surat = $nomorSurat;
+                $surat->qr_token = $surat->qr_token ?? Str::uuid();
+                $surat->penandatangan = Auth::user()->name ?: 'Dr. Ummi Azizah Rachmawati, M.Kom.';
+                $surat->save();
+            });
 
             if ($nomorSurat !== null) {
                 $nomorValidator->validateForSurat($surat, $nomorSurat, (int) Auth::id(), true);

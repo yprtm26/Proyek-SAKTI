@@ -36,6 +36,38 @@ const STATUS_TO_STAGE = {
 
 const CATATAN_STATUSES = ['draf', 'perlu_revisi', 'ditolak'];
 
+// Alias nilai JenisSurat.alur ke kunci tahap UI (sama dengan status-stepper.blade.php).
+const ALIAS_ALUR = {
+    admin: 'tu',
+    tu: 'tu',
+    admin_tu: 'tu',
+    kaprodi: 'kaprodi',
+    sekfak: 'sekfak',
+    sek_fakultas: 'sekfak',
+    sekfakultas: 'sekfak',
+    dekan: 'dekan',
+};
+
+/** Kunci tahap yang dilalui template. Template tanpa alur dianggap lewat Admin TU. */
+export function alurKeys(alur = []) {
+    const keys = {};
+    for (const item of Array.isArray(alur) ? alur : []) {
+        if (typeof item !== 'string') continue;
+        const normal = item.trim().toLowerCase().replace(/[ -]/g, '_');
+        const key = ALIAS_ALUR[normal];
+        if (key) keys[key] = true;
+    }
+    if (Object.keys(keys).length === 0) keys.tu = true;
+    return keys;
+}
+
+/** Hanya tahap sesuai alur surat (+ tahap aktif dan Selesai) yang ditampilkan. */
+export function visibleStages(status, alur = []) {
+    const active = statusToStage(status);
+    const keys = alurKeys(alur);
+    return STAGE_KEYS.filter((key) => key === 'selesai' || keys[key] || key === active);
+}
+
 /** Status -> kunci tahap timeline. Sama dengan statusTahap() di StatusHelper.php. */
 export function statusToStage(status) {
     return STATUS_TO_STAGE[String(status ?? '')] ?? 'tu';
@@ -49,15 +81,15 @@ export function resolveTimelineState(status, alur = []) {
     const active = statusToStage(status);
     const activeIndex = STAGE_KEYS.indexOf(active);
     const selesai = status === 'disetujui_final';
-    const routes = Array.isArray(alur) ? alur : [];
+    const routes = alurKeys(alur);
     const states = {};
 
     STAGES.forEach((stage, index) => {
         let na = false;
         if (stage.key === 'sekfak') {
-            na = !routes.includes('sekfak');
+            na = !routes.sekfak && stage.key !== active;
         } else if (stage.key === 'kaprodi' || stage.key === 'dekan') {
-            na = !selesai && !routes.includes(stage.key);
+            na = !selesai && !routes[stage.key] && stage.key !== active;
         }
 
         let state;
@@ -80,6 +112,7 @@ export function resolveTimelineState(status, alur = []) {
         active,
         activeIndex,
         states,
+        visible: visibleStages(status, alur),
         catatan: CATATAN_STATUSES.includes(active) ? active : null,
     };
 }
@@ -115,6 +148,18 @@ export function mergeStatus(previous = new Map(), fresh = []) {
     }
 
     return next;
+}
+
+/**
+ * B-29: apakah tombol unduh PDF resmi boleh aktif untuk item ini?
+ * Mengembalikan null bila data API lama belum memuat unduh_url,
+ * sehingga perilaku lama sengaja dipertahankan.
+ */
+export function unduhState(data) {
+    if (!data || !Object.prototype.hasOwnProperty.call(data, 'unduh_url')) {
+        return null;
+    }
+    return Boolean(data.unduh_url);
 }
 
 /** Tentukan apakah polling boleh dijalankan sekarang. */
@@ -211,11 +256,14 @@ function applyTimeline(timeline, data) {
     timeline.setAttribute('data-status', String(data.status ?? ''));
     timeline.setAttribute('data-alur', JSON.stringify(alur));
 
-    const { states } = resolveTimelineState(String(data.status ?? ''), alur);
+    const { states, visible } = resolveTimelineState(String(data.status ?? ''), alur);
     const isStepper = timeline.getAttribute('data-visual') === 'stepper';
+    const tampil = visible.concat('pengajuan');
 
     timeline.querySelectorAll('[data-stage]').forEach((step) => {
         const stageKey = step.getAttribute('data-stage');
+        // Sembunyikan tahap yang tidak ada di alur surat.
+        step.style.display = tampil.includes(stageKey) ? '' : 'none';
         // "Pengajuan" adalah langkah visual awal dan selalu selesai.
         const state = stageKey === 'pengajuan'
             ? 'done'
@@ -284,6 +332,21 @@ export function applyStatusToItem(itemEl, data) {
     applyTimeline(itemEl.querySelector('[data-status-timeline]'), data);
     applyNote(itemEl, 'revisi', data.catatan_revisi, 'Catatan Revisi: ');
     applyNote(itemEl, 'tolak', data.alasan_tolak, 'Alasan Penolakan: ');
+
+    // B-29: aktifkan tombol unduh begitu status berubah menjadi selesai.
+    // Data lama yang tidak punya unduh_url sengaja dibiarkan apa adanya.
+    const unduhLink = itemEl.querySelector('[data-unduh-pdf]');
+    const unduhNonaktif = itemEl.querySelector('[data-unduh-pdf-nonaktif]');
+    const tersedia = unduhState(data);
+    if (unduhLink && unduhNonaktif && tersedia !== null) {
+        unduhLink.style.display = tersedia ? '' : 'none';
+        unduhNonaktif.style.display = tersedia ? 'none' : '';
+        if (tersedia) {
+            unduhLink.setAttribute('href', data.unduh_url);
+        } else {
+            unduhLink.removeAttribute('href');
+        }
+    }
 
     return true;
 }
@@ -434,6 +497,9 @@ if (typeof window !== 'undefined') {
         buildStatusMap,
         mergeStatus,
         shouldSync,
+        alurKeys,
+        visibleStages,
+        unduhState,
         applyStatuses,
         fetchStatuses,
         countActiveStatuses,

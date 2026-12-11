@@ -7,6 +7,9 @@ import {
     buildStatusMap,
     mergeStatus,
     shouldSync,
+    alurKeys,
+    visibleStages,
+    unduhState,
     POLL_INTERVAL_MS,
 } from '../../public/js/status-realtime.js';
 
@@ -74,6 +77,24 @@ test('mergeStatus mempertahankan status terakhir saat data baru tidak memilikiny
 
     const diperbarui = mergeStatus(hasil, [{ id: 3, status: 'perlu_revisi', status_label: 'Perlu Revisi' }]);
     assert.equal(diperbarui.get('3').status, 'perlu_revisi');
+});
+
+test('visibleStages hanya menampilkan tahap sesuai alur surat', () => {
+    assert.deepEqual(visibleStages('menunggu_kaprodi', ['admin', 'kaprodi']), ['tu', 'kaprodi', 'selesai']);
+    assert.deepEqual(visibleStages('menunggu_dekan', ['admin', 'dekan']), ['tu', 'dekan', 'selesai']);
+    assert.deepEqual(visibleStages('menunggu', ['admin']), ['tu', 'selesai']);
+    // Tanpa alur, tetap melalui Admin TU (data lama).
+    assert.deepEqual(visibleStages('menunggu', []), ['tu', 'selesai']);
+    // Tahap aktif tetap tampil walaupun tidak ada di alur.
+    assert.deepEqual(visibleStages('menunggu_dekan', ['admin']), ['tu', 'dekan', 'selesai']);
+    assert.deepEqual(alurKeys(['admin', 'Sek Fakultas']), { tu: true, sekfak: true });
+});
+
+test('unduhState hanya mengaktifkan unduh bila unduh_url tersedia (B-29)', () => {
+    assert.equal(unduhState({ unduh_url: '/surat/1/unduh-pdf' }), true);
+    assert.equal(unduhState({ unduh_url: null }), false);
+    assert.equal(unduhState({ status: 'menunggu' }), null);
+    assert.equal(unduhState(null), null);
 });
 
 test('shouldSync menolak offline, tab tersembunyi, dan interval belum terlampaui', () => {

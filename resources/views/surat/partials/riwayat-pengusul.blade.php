@@ -108,7 +108,9 @@
                             data-updated-at="{{ optional($surat->updated_at)->toIso8601String() ?? '' }}">
                             <td class="px-4 py-3 text-gray-800">{{ $i + 1 }}</td>
                             <td class="px-4 py-3 font-medium text-gray-900">
-                                {{ $surat->nomor_surat ?? 'Belum diterbitkan' }}
+                                <div>{{ $surat->nomor_surat ?? 'Belum diterbitkan' }}</div>
+                                {{-- B-29: unduh PDF resmi di dekat nomor, bukan di kolom Aksi --}}
+                                @include('surat.partials.unduh-pdf-control', ['surat' => $surat, 'namaSurat' => $namaSurat])
                             </td>
                             <td class="px-4 py-3 text-gray-900">
                                 <div class="font-semibold">{{ $namaSurat }}</div>
@@ -200,6 +202,8 @@
                             <h3 class="text-base font-bold text-gray-900 mt-0.5 break-words">
                                 {{ $namaSurat }}
                             </h3>
+                            {{-- B-29: unduh PDF resmi mengikuti nomor surat --}}
+                            @include('surat.partials.unduh-pdf-control', ['surat' => $surat, 'namaSurat' => $namaSurat])
                         </div>
                         <span class="{{ $badge['class'] }} shrink-0"
                               style="background-color: {{ $badge['bg'] }}; color: {{ $badge['fg'] }};"

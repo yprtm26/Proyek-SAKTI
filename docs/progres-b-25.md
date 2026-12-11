@@ -13,7 +13,7 @@
 | No | Kriteria | Bukti |
 |---|---|---|
 | AC-1 | Dasbor dan riwayat pengusul memperbarui badge dan timeline status otomatis tanpa refresh manual saat ada aksi persetujuan. | `StatusRealtimeB25Test::test_endpoint_polling_memberikan_status_terkini_tanpa_memuat_ulang_halaman` + JS `initStatusRealtime()` |
-| AC-2 | Timeline `TU → Kaprodi → SekFak → Dekan → Selesai` kontras ≥ 4.5:1, label jelas, tahap aktif dibedakan teks/ikon + `aria-current="step"`, bukan warna saja. | Komponen `status-timeline`, CSS `.sakti-timeline-*`, test kontras lama `RiwayatPengusulB27Test`, test render B-25 |
+| AC-2 | Timeline hanya menampilkan tahap yang benar-benar dilalui sesuai `JenisSurat.alur` (+ tahap aktif & Selesai), kontras ≥ 4.5:1, label jelas, tahap aktif dibedakan teks/ikon + `aria-current="step"`, bukan warna saja. | Komponen `status-timeline`, CSS `.sakti-timeline-*`, `visibleStages()` di JS, `StatusRealtimeB25Test::test_timeline_hanya_menampilkan_tahap_yang_ada_di_alur_template` |
 | AC-3 | Saat koneksi terputus, status terakhir tetap tampil dan otomatis sinkron saat terhubung kembali. | `mergeStatus()` + event `online`/`visibilitychange` + indikator `data-sync-state="pending/error"`; unit test JS |
 
 ---
@@ -45,8 +45,16 @@
 
 1. **Polling, bukan WebSocket.** `BROADCAST_CONNECTION=log` dan tidak ada Laravel Echo/Reverb di `package.json`. T-37 secara eksplisit memperbolehkan polling. Interval 15 detik, dijeda saat tab tersembunyi atau offline, langsung sinkron saat `online`/tab aktif kembali.
 2. **Tanpa endpoint baru.** Memakai `/api/riwayat-surat` yang sudah ada → matriks hak akses di `docs/hak-akses.md` tidak berubah dan `HakAksesRoleTest` tetap hijau.
-3. **Tahap SekFak tetap ditampilkan** sebagai label `(belum tersedia)` karena B-22 belum dikerjakan. Tahap `kaprodi`/`dekan` ditandai `(tidak dalam alur)` bila tidak ada di `JenisSurat.alur`. Ini menjaga AC-2 tetap terpenuhi tanpa menunggu B-22.
+3. **Hanya tahap sesuai alur yang dirender.** `JenisSurat.alur` dinormalisasi (`admin` → `tu`); tahap di luar alur tidak ditampilkan lagi, kecuali tahap yang sedang aktif (jaga-jaga bila alur berubah) dan `Selesai`. SekFak tetap muncul dengan keterangan `(belum tersedia)` **hanya jika memang ada di alur**, karena B-22 belum dikerjakan. Polling JS mengikuti aturan yang sama lewat `visibleStages()`.
 4. **Status terakhir tidak dihapus saat gagal.** `mergeStatus()` menggabungkan data lama dengan data baru; indikator hanya berubah ke `pending`/`error`.
+
+### Catatan perubahan pada tampilan status
+
+| Yang lama | Perlakuan |
+|---|---|
+| Kelima tahap `TU, Kaprodi, SekFak, Dekan, Selesai` selalu dirender dengan catatan `(tidak dalam alur)` / `(belum tersedia)` | **Diubah sesuai permintaan:** tahap di luar alur surat tidak dirender lagi |
+| Komponen `status-stepper` di dashboard | **Tidak diubah** — memang sudah memakai aturan “hanya alur”. Timeline riwayat kini diselaraskan dengannya |
+| Badge status, warna, kontras, `aria-current="step"`, polling 15 detik, `mergeStatus()`, event reconnect | **Tidak diubah** |
 
 ---
 
@@ -56,16 +64,16 @@
 $env:APP_ENV='testing'; $env:DB_CONNECTION='sqlite'; $env:DB_DATABASE=':memory:'
 $env:SESSION_DRIVER='array'; $env:CACHE_STORE='array'; $env:QUEUE_CONNECTION='sync'
 php vendor/bin/phpunit --filter=StatusRealtimeB25Test --testdox
-OK (4 tests, 46 assertions)
+OK (5 tests, 55 assertions)
 
 node --test tests/js/status-realtime.test.mjs
-tests 6, pass 6, fail 0
+tests 8, pass 8, fail 0
 
 node --test tests/js/*.test.mjs   (seluruh JS)
-tests 51, pass 51, fail 0
+tests 53, pass 53, fail 0
 
 php vendor/bin/phpunit            (suite penuh, env testing di atas)
-Tests: 183, Assertions: 1266, Failures: 1
+Tests: 187, Assertions: 1300, Failures: 1
 ```
 
 Satu kegagalan pada suite penuh adalah `ValidasiInputDanEncodingTest` (validasi NPM anti-SQL-injection) yang sudah gagal sejak `origin/main` dan tidak berkaitan dengan B-25.

@@ -1,38 +1,83 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="flex justify-between items-center mb-4">
+<div class="flex justify-between items-center mb-6">
     <h2 class="text-xl font-semibold text-gray-700">
         Pengajuan Surat — DOSEN
     </h2>
 
-    <a href="{{ url('/dekan/surat') }}"
-    class="inline-flex items-center gap-2
-            px-4 py-2
-            bg-white border border-gray-300
-            text-gray-700 text-sm font-medium
-            rounded-full
-            hover:bg-gray-100 transition">
+    <div class="flex gap-3">
+        {{-- TOMBOL KE DASHBOARD DISPOSISI --}}
+        <a href="{{ auth()->user()->role === 'admin' ? url('/admin/disposisi') : url('/disposisi') }}"
+           class="inline-flex items-center gap-2
+                   px-4 py-2
+                   bg-green-500 text-white text-sm font-medium
+                   rounded-full
+                   hover:bg-green-600 transition">
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 class="w-4 h-4 text-white"
+                 fill="none" viewBox="0 0 24 24"
+                 stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m0 0v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8m18 0L12 13 3 8"/>
+            </svg>
+            Dashboard Disposisi
+        </a>
 
-        <svg xmlns="http://www.w3.org/2000/svg"
-            class="w-4 h-4 text-gray-500"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round"
-                d="M2.25 12.75V6.75a3 3 0 013-3h4.28
-                a1.5 1.5 0 011.06.44l1.72 1.72
-                a1.5 1.5 0 001.06.44H18.75
-                a3 3 0 013 3v3.75" />
-        <path stroke-linecap="round" stroke-linejoin="round"
-                d="M2.25 12.75A3.75 3.75 0 016 9h15.75
-                a3.75 3.75 0 013.75 3.75v4.5
-                A3.75 3.75 0 0118.75 21H6
-                a3.75 3.75 0 01-3.75-3.75v-4.5z" />
+        <a href="{{ url('/dekan/surat') }}"
+           class="inline-flex items-center gap-2
+                   px-4 py-2
+                   bg-white border border-gray-300
+                   text-gray-700 text-sm font-medium
+                   rounded-full
+                   hover:bg-gray-100 transition">
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 class="w-4 h-4 text-gray-500"
+                 fill="none" viewBox="0 0 24 24"
+                 stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M2.25 12.75V6.75a3 3 0 013-3h4.28
+                         a1.5 1.5 0 011.06.44l1.72 1.72
+                         a1.5 1.5 0 001.06.44H18.75
+                         a3 3 0 013 3v3.75" />
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M2.25 12.75A3.75 3.75 0 016 9h15.75
+                         a3.75 3.75 0 013.75 3.75v4.5
+                         A3.75 3.75 0 0118.75 21H6
+                         a3.75 3.75 0 01-3.75-3.75v-4.5z" />
+            </svg>
+            Log Surat
+        </a>
+    </div>
+</div>
+
+{{-- NAVIGASI TAB: Mahasiswa / Dosen (di luar filter, sejajar seperti dashboard mahasiswa) --}}
+<div role="tablist" aria-label="Jenis pengajuan surat"
+     class="flex items-center gap-1 border-b border-gray-200 mb-6">
+    <a href="{{ url('/dekan/dashboard') }}"
+       role="tab"
+       aria-selected="false"
+       class="sakti-tab">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+             stroke-width="1.5" stroke="currentColor"
+             class="w-5 h-5 shrink-0" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
         </svg>
+        <span>Mahasiswa</span>
+    </a>
 
-        Log Surat
+    <a href="{{ url('/dekan/dashboard-dosen') }}"
+       role="tab"
+       aria-selected="true"
+       class="sakti-tab">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+             stroke-width="1.5" stroke="currentColor"
+             class="w-5 h-5 shrink-0" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M3 9.75 12 3l9 6.75V21a.75.75 0 0 1-.75.75H3.75A.75.75 0 0 1 3 21V9.75Z" />
+        </svg>
+        <span>Dosen</span>
     </a>
 </div>
 
@@ -116,32 +161,6 @@
                            rounded-lg">
                 Terapkan
             </button>
-        </div>
-
-        {{-- SWITCH --}}
-        <div class="lg:col-span-2">
-            <a href="{{ '/dekan/dashboard' }}"
-                class="ml-auto pl-4 border-l
-                        inline-flex justify-center w-full items-center gap-2
-                        px-4 py-2
-                        bg-blue-50
-                        border-blue-300
-                        text-blue-700 text-sm font-medium
-                        rounded-full
-                        hover:bg-blue-100 transition">
-
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                        class="w-4 h-4 text-blue-600"
-                        fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M3 9.75L12 3l9 6.75V21
-                                a.75.75 0 01-.75.75H3.75
-                                A.75.75 0 013 21V9.75z" />
-                    </svg>
-
-                    Surat Mahasiswa
-            </a>
         </div>
 
     </div>

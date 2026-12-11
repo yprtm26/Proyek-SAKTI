@@ -22,9 +22,9 @@
 | **B-23 B** | Pembuatan QR Code verifikasi keaslian pada surat sah | 🟡 Parsial | Menunggu konfirmasi akhir klien (terkait tata letak/tanda tangan vs QR Code); sengaja belum diubah. |
 | **B-24 A** | Validasi format dan keunikan nomor surat sebelum final | ✅ Selesai | `ValidasiNomorSuratB24ATest` (3 test); `NomorSuratValidator`, endpoint `/admin/surat/{id}/validasi-nomor`, tabel `nomor_surat_logs`, indikator & riwayat di UI Admin TU, tolak **422** format salah/duplikat. |
 | **B-24 B** | Pembuatan dokumen PDF final dari surat yang disetujui | ✅ Selesai | `PembuatanPdfFinalB24BTest` (2 test); `SuratPdfService`, simpan PDF A4 ke storage (`pdf_path`, `pdf_generated_at`), endpoint `/admin/surat/{id}/generate-pdf`, guard **400** surat belum sah/belum bernomor valid. |
-| **B-25** | Pembaruan indikator status surat secara real-time | ✅ Selesai | `docs/progres-b-25.md` (4 test + 6 test JS); polling 15 detik via `/api/riwayat-surat`, timeline 5 tahap & fallback reconnect. |
-| **B-29** | Pengunduhan file PDF resmi untuk surat berstatus Selesai | 🟡 Parsial | Endpoint & tautan unduh PDF ada di halaman detail; belum ada tombol khusus pada tabel riwayat. |
-| **B-30** | Generasi nomor surat keluar otomatis dan reset 1 Januari | 🟡 Parsial | `generateNomorSurat()` sudah ada dan reset tahun via filter `whereYear`; belum ada lock transaksi anti race condition. |
+| **B-25** | Pembaruan indikator status surat secara real-time | ✅ Selesai | `docs/progres-b-25.md` (5 test + 8 test JS); polling 15 detik via `/api/riwayat-surat`, timeline hanya menampilkan tahap sesuai `JenisSurat.alur` (+ tahap aktif & Selesai) & fallback reconnect. |
+| **B-29** | Pengunduhan file PDF resmi untuk surat berstatus Selesai | ✅ Selesai | `docs/progres-b-29.md` (3 test, 25 assertion); endpoint `GET /surat/{id}/unduh-pdf` owner-only memakai berkas `pdf_path`, tombol Unduh PDF teraksesibel di dekat nomor surat (desktop & mobile), nonaktif sebelum Selesai, sinkron via `unduh_url`. |
+| **B-30** | Generasi nomor surat keluar otomatis dan reset 1 Januari | ✅ Selesai | `docs/progres-b-30.md` (6 test, 20 assertion); counter per jenis/tahun/scope di tabel `nomor_surat_counters`, reservasi dengan transaksi + `lockForUpdate` + compare-and-swap, reset otomatis 1 Januari. |
 | **B-34** | Penyimpanan otomatis surat keluar Selesai ke arsip | ⛔ Belum | Belum ada tabel/model arsip surat keluar dan trigger auto-simpan. |
 
 **Catatan:** lembar *Backlog* pada workbook mencantumkan ringkasan "10 item / 36 poin", sedangkan tabel *PBI terpilih* pada lembar *Sprint Goal* memuat 14 PBI. Tabel di atas mengikuti daftar PBI terpilih (14 PBI).
@@ -78,9 +78,25 @@
 ### 7. [B-25] Pembaruan indikator status surat secara real-time
 
 - **Status:** ✅ Selesai (AC-1 s.d. AC-3)
-- **Ringkasan:** Endpoint `/api/riwayat-surat` kini mengirim `tahap`, `alur`, dan `updated_at` tanpa menambah route/hak akses baru; helper `statusTahap()` menyamakan peta status PHP–JS. Komponen `<x-status-timeline>` merender 5 tahap dengan `aria-current="step"` + teks "(Tahap saat ini)" dan kontras ≥ 4.5:1. `public/js/status-realtime.js` melakukan polling 15 detik, menjeda saat offline/tab tersembunyi, serta langsung sinkron pada event `online`/`visibilitychange`; `mergeStatus()` menjaga status terakhir tetap tampil saat gagal. Widget ringkas ditambahkan ke dashboard mahasiswa/dosen. Tahap SekFak ditandai "(belum tersedia)" menunggu B-22.
-- **Bukti uji:** `php vendor/bin/phpunit --filter=StatusRealtimeB25Test` → **4 passed (46 assertions)**; `node --test tests/js/status-realtime.test.mjs` → **6 passed**; seluruh JS **51 passed**.
+- **Ringkasan:** Endpoint `/api/riwayat-surat` kini mengirim `tahap`, `alur`, dan `updated_at` tanpa menambah route/hak akses baru; helper `statusTahap()` menyamakan peta status PHP–JS. Komponen `<x-status-timeline>` kini merender **hanya tahap sesuai `JenisSurat.alur`** (alias `admin` → `tu`) ditambah tahap aktif dan Selesai, dengan `aria-current="step"` + teks "(Tahap saat ini)" dan kontras ≥ 4.5:1. `public/js/status-realtime.js` melakukan polling 15 detik, menjeda saat offline/tab tersembunyi, serta langsung sinkron pada event `online`/`visibilitychange`; `mergeStatus()` menjaga status terakhir tetap tampil saat gagal; `visibleStages()` menyamakan daftar tahap di JS. Widget ringkas ditambahkan ke dashboard mahasiswa/dosen. SekFak hanya muncul dengan "(belum tersedia)" bila memang ada di alur (B-22 belum tersedia).
+- **Bukti uji:** `php vendor/bin/phpunit --filter=StatusRealtimeB25Test` → **5 passed (55 assertions)**; `node --test tests/js/status-realtime.test.mjs` → **8 passed**; seluruh JS **53 passed**.
 - **Dokumentasi:** `docs/progres-b-25.md`
+
+### 8. [B-29] Pengunduhan file PDF resmi untuk surat berstatus Selesai
+
+- **Status:** ✅ Selesai (AC-1 s.d. AC-3)
+- **PIC (Lembar Tugas):** T-40 Yuga Pratama Andika Syaputra, T-41 Josua Rajak, T-42 Arman Dava Wicaksono
+- **Ringkasan:** Endpoint `GET /surat/{id}/unduh-pdf` (role `mahasiswa,dosen`, owner-only) menyajikan berkas final `pdf_path` lewat `SuratPdfService::getOrGenerateBytes()` dengan nama file dari `downloadFilename()`. Tombol **Unduh PDF** ditaruh di dekat nomor surat pada tabel desktop dan kartu mobile agar tidak menumpuk di kolom Aksi; state nonaktif memakai `<button disabled>` + `title` penjelas, state aktif memakai `<a>` dengan `aria-label` dan target sentuh 44×44 px. Endpoint lama serta seluruh tombol/template yang sudah ada sengaja dipertahankan. Polling B-25 kini menerima `unduh_url` agar tombol aktif tanpa reload.
+- **Bukti uji:** `php vendor/bin/phpunit --filter=UnduhPdfB29Test` → **3 passed (25 assertions)**; `node --test tests/js/*.test.mjs` → **52 passed**; suite penuh **185 passed / 1 pre-existing failure**.
+- **Dokumentasi:** `docs/progres-b-29.md`
+
+### 9. [B-30] Generasi nomor surat keluar otomatis dan reset 1 Januari
+
+- **Status:** ✅ Selesai (AC-1 s.d. AC-3)
+- **PIC (Lembar Tugas):** T-43/T-44/T-45 Yuga Pratama Andika Syaputra, T-46 Arman Dava Wicaksono
+- **Ringkasan:** Tabel `nomor_surat_counters` menyimpan counter per `(jenis_surat_id, tahun, scope)` dengan unique key. `App\Services\NomorSuratGenerator` mereservasi nomor di dalam `DB::transaction` + `lockForUpdate()`; kenaikan memakai compare-and-swap sehingga tetap aman pada SQLite yang tidak mendukung `FOR UPDATE`. Reset tahunan terjadi karena counter kunci tahun berbeda, bukan lagi filter `whereYear` pada data lama. Nomor manual B-24 A ikut diselaraskan lewat `syncNomor()`. Tiga jalur final otomatis (Admin TU, Kaprodi, Dekan) membungkus reservasi + `save()` dalam transaksi.
+- **Bukti uji:** `php vendor/bin/phpunit --filter=GenerasiNomorSuratB30Test` → **6 passed (20 assertion)**, termasuk uji dua proses bersamaan yang menghasilkan `0001` dan `0002` (tanpa nomor ganda).
+- **Dokumentasi:** `docs/progres-b-30.md`
 
 ---
 
@@ -90,7 +106,7 @@
 APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: \
 SESSION_DRIVER=array CACHE_STORE=array QUEUE_CONNECTION=sync \
 php vendor/bin/phpunit
-Tests: 183, Assertions: 1266, Failures: 1 (182 passed)
+Tests: 193, Assertions: 1320, Failures: 1 (192 passed)
 ```
 
 Satu kegagalan adalah `ValidasiInputDanEncodingTest` (validasi NPM anti-SQL-injection) yang **sudah gagal pada `origin/main` sebelum perubahan Sprint 3** dan tidak berkaitan dengan B-04/B-17/B-21/B-25. Perlu env testing eksplisit karena `.env` lokal memakai MySQL dan `SESSION_DRIVER=file`.
