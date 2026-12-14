@@ -162,6 +162,18 @@ Route::post('/surat/draf', function (Request $request) {
         ]);
     }
 
+    if ($jenisSurat->isManualTemplate()) {
+        $pesan = 'Template ini diisi manual oleh mahasiswa dan dicetak langsung, tidak disimpan sebagai draf.';
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $pesan,
+            ], 422);
+        }
+
+        return back()->withErrors(['jenis_surat_id' => $pesan]);
+    }
+
     // Hanya field yang dikenal template (plus field form lama) yang disimpan.
     $fieldDiizinkan = array_values(array_unique(array_merge(
         (array) ($jenisSurat->fields ?? []),
@@ -1150,6 +1162,14 @@ Route::post('/notifikasi/read-all', function () {
                 ->untukPengguna('mahasiswa')
                 ->findOrFail($id);
 
+            // Template formulir cetak manual (diisi tulisan tangan oleh mahasiswa).
+            if ($jenisSurat->isManualTemplate()) {
+                return view('mahasiswa.surat.template-manual', [
+                    'jenisSurat' => $jenisSurat,
+                    'templatePartial' => 'pdf.partials.' . $jenisSurat->slug,
+                ]);
+            }
+
             // Form khusus tetap dipakai jika tersedia.
             $view = 'mahasiswa.surat.form.' . $jenisSurat->slug;
 
@@ -1166,6 +1186,29 @@ Route::post('/notifikasi/read-all', function () {
             ]);
         });
 
+        // UNDUH PDF TEMPLATE FORMULIR MANUAL MAHASISWA
+        Route::get('/mahasiswa/surat/ajukan/{id}/pdf', function ($id) {
+            $jenisSurat = JenisSurat::aktif()
+                ->untukPengguna('mahasiswa')
+                ->findOrFail($id);
+
+            if (! $jenisSurat->isManualTemplate()) {
+                abort(404);
+            }
+
+            $view = 'pdf.' . $jenisSurat->slug;
+            if (! view()->exists($view)) {
+                abort(404, 'Template PDF belum tersedia');
+            }
+
+            $pdf = Pdf::loadView($view, [
+                'jenisSurat' => $jenisSurat,
+                'forPdf' => true,
+            ])->setPaper('A4', 'portrait');
+
+            return $pdf->download(Str::slug($jenisSurat->nama) . '.pdf');
+        })->name('mahasiswa.surat.template-manual.pdf');
+
         //SIMPAN PENGAJUAN SURAT
         Route::post('/mahasiswa/surat/ajukan/{id}', function (Request $request, $id) {
 
@@ -1173,6 +1216,19 @@ Route::post('/notifikasi/read-all', function () {
             $jenisSurat = JenisSurat::aktif()
                 ->untukPengguna('mahasiswa')
                 ->findOrFail($id);
+
+            if ($jenisSurat->isManualTemplate()) {
+                $pesan = 'Template ini diisi manual oleh mahasiswa. Silakan unduh PDF atau cetak formulirnya secara langsung.';
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => $pesan,
+                    ], 422);
+                }
+
+                return redirect('/mahasiswa/surat/ajukan/' . $jenisSurat->id)
+                    ->with('error', $pesan);
+            }
 
             // SURAT REMEDIAL BAHASA INGGRIS
             if ($jenisSurat->slug === 'surat-pengantar-remedial-bahasa-inggris') {

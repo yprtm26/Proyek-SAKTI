@@ -127,23 +127,65 @@ class JenisSuratSeeder extends Seeder
         ]
     );
 
-    JenisSurat::updateOrCreate(
-        ['slug' => 'surat-rekomendasi'], // ada 2: magang dan melamar pekerjaan
-        [
-            'nama' => 'Surat Rekomendasi',
-            'kode' => 'SKet PP.20.11',
-            'scope_nomor' => 'PRODI',
-            'alur' => ['admin', 'kaprodi'],
-            'fields' => [
-                'ipk',
-                'sks',
-                'tujuan',
-                'pengalaman',
-                'project'
-            ],
-            'aktif' => true,
-        ]
-    );
+        JenisSurat::updateOrCreate(
+            ['slug' => 'surat-rekomendasi'], // ada 2: magang dan melamar pekerjaan
+            [
+                'nama' => 'Surat Rekomendasi',
+                'kode' => 'SKet PP.20.11',
+                'scope_nomor' => 'PRODI',
+                'alur' => ['admin', 'kaprodi'],
+                'fields' => [
+                    'ipk',
+                    'sks',
+                    'tujuan',
+                    'pengalaman',
+                    'project'
+                ],
+                'aktif' => true,
+            ]
+        );
+
+        JenisSurat::updateOrCreate(
+            ['slug' => 'pernyataan-cuti-akademik'],
+            [
+                'nama' => 'Pernyataan Cuti Akademik',
+                'kode' => null,
+                'target_user' => 'mahasiswa',
+                'scope_nomor' => null,
+                'alur' => [],
+                'fields' => [],
+                'perlu_dekan' => false,
+                'aktif' => true,
+            ]
+        );
+
+        JenisSurat::updateOrCreate(
+            ['slug' => 'form-ujian-susulan'],
+            [
+                'nama' => 'Form Ujian Susulan',
+                'kode' => null,
+                'target_user' => 'mahasiswa',
+                'scope_nomor' => null,
+                'alur' => [],
+                'fields' => [],
+                'perlu_dekan' => false,
+                'aktif' => true,
+            ]
+        );
+
+        JenisSurat::updateOrCreate(
+            ['slug' => 'pengunduran-diri'],
+            [
+                'nama' => 'Pengunduran Diri',
+                'kode' => null,
+                'target_user' => 'mahasiswa',
+                'scope_nomor' => null,
+                'alur' => [],
+                'fields' => [],
+                'perlu_dekan' => false,
+                'aktif' => true,
+            ]
+        );
 
     }
 }

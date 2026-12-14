@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class JenisSurat extends Model
 {
+    public const MANUAL_TEMPLATE_SLUGS = [
+        'pernyataan-cuti-akademik',
+        'form-ujian-susulan',
+        'pengunduran-diri',
+    ];
+
     protected $table = 'jenis_surat';
 
     protected $casts = [
@@ -58,5 +64,10 @@ class JenisSurat extends Model
     public function suratPengajuan()
     {
         return $this->hasMany(SuratPengajuan::class, 'jenis_surat_id');
+    }
+
+    public function isManualTemplate(): bool
+    {
+        return in_array((string) $this->slug, self::MANUAL_TEMPLATE_SLUGS, true);
     }
 }
